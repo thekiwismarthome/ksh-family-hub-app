@@ -1,0 +1,50 @@
+# Releasing the app
+
+## Test builds (what the stage releases are)
+
+```bash
+export JAVA_HOME=/snap/android-studio/252/jbr ANDROID_HOME=$HOME/Android/Sdk
+npx expo prebuild --platform android
+cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+# → android/app/build/outputs/apk/release/app-release.apk
+```
+
+Without your own key this is signed with a debug key. It installs fine, but the Play Store will not take it, and an app signed with
+a different key can only be installed over this one after uninstalling it (which loses its data).
+
+## Your own signing key (once)
+
+```bash
+keytool -genkeypair -v -storetype PKCS12 -keystore ~/keys/ksh-upload.jks -alias ksh-upload \
+        -keyalg RSA -keysize 2048 -validity 10000
+```
+
+**Back this file up somewhere safe and never commit it.** Then build with the key given through the environment (the project's
+`plugins/with-release-signing.js` reads these; no secret is written into the repo):
+
+```bash
+export KSH_KEYSTORE=$HOME/keys/ksh-upload.jks KSH_KEYSTORE_PASSWORD=... KSH_KEY_ALIAS=ksh-upload KSH_KEY_PASSWORD=...
+npx expo prebuild --platform android --clean
+cd android && ./gradlew bundleRelease        # the Play Store wants this: app/build/outputs/bundle/release/app-release.aab
+```
+
+Raise `android.versionCode` in `app.json` for every upload (Play refuses a repeated number).
+
+## Play Console checklist
+
+1. Create the app (Android, free), package name `nz.kiwismarthome.familyhub`. Turn on **Play App Signing** and upload the `.aab`.
+2. **Privacy policy:** host `docs/PRIVACY.md` somewhere public (for example on the project's GitHub Pages site) and paste its address.
+3. **Data safety form:** collects no data; shares no data; data is not sent off the device unless the user connects their own Home Assistant.
+   Say that all data is encrypted in transit only when the user's own address is https (cleartext http is allowed so that a Home Assistant on the
+   home network, which usually has no certificate, can be reached).
+4. **Permissions declarations:**
+   - `USE_EXACT_ALARM`: the app is a family calendar whose reminders must arrive on time (an allowed use of this permission).
+   - Notifications (`POST_NOTIFICATIONS`): reminders for events and chores.
+5. **Content rating:** everyone. **Target audience:** adults (it is used by families but is not directed at children).
+6. Screenshots: phone (the home screen, chores, kids' screen, calendar), and the widget on a home screen.
+
+## Not done
+
+- **Push notifications from a server.** Reminders are scheduled on the phone, so there is nothing to push. The Home Assistant side could
+  send pushes through its own companion app; this app does not need them.
+- **iOS.** The app is Android only.

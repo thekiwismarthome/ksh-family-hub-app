@@ -1,5 +1,10 @@
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
+import * as Notifications from 'expo-notifications';
+import { useKeepAwake } from 'expo-keep-awake';
+import * as NavigationBar from 'expo-navigation-bar';
+import { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
+import { useRef } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider, useApp } from '@/data/app-context';
@@ -20,24 +25,52 @@ function Themed() {
   );
 }
 
+/** A tapped reminder opens the screen it is about (also when the tap is what started the app). */
+function NotificationRouter() {
+  const router = useRouter();
+  const last = Notifications.useLastNotificationResponse();
+  const handled = useRef<string | null>(null);
+  useEffect(() => {
+    if (!last || handled.current === last.notification.request.identifier) return;
+    handled.current = last.notification.request.identifier;
+    const screen = (last.notification.request.content.data as { screen?: string } | undefined)?.screen;
+    if (screen === 'calendar') router.push('/calendar');
+    else if (screen === 'chores') router.push('/(tabs)/chores');
+  }, [last, router]);
+  return null;
+}
+
+/** Kiosk mode: the screen stays on, and the phone's own bars stay out of the way. */
+function KioskMode() {
+  useKeepAwake('kiosk');
+  useEffect(() => {
+    void NavigationBar.setVisibilityAsync('hidden').catch(() => undefined);
+    return () => { void NavigationBar.setVisibilityAsync('visible').catch(() => undefined); };
+  }, []);
+  return null;
+}
+
 function Shell() {
   const t = useTheme();
-  const { kidsLock, people } = useApp();
+  const { kidsLock, people, kiosk } = useApp();
   const [kidsStyle] = useKidsStyle();
   const locked = kidsLock ? people.find(p => p.id === kidsLock) : null;
   // A device locked to a child's screen shows only that, until a grown-up unlocks it
   if (locked) {
     return (
       <>
-        <StatusBar style="light" />
+        <StatusBar style="light" hidden={kiosk} />
         <KidsView child={locked} style={kidsStyle} locked onExit={() => undefined} />
         <CelebrationHost />
+        {kiosk ? <KioskMode /> : null}
       </>
     );
   }
   return (
     <>
-      <StatusBar style={t.dark ? 'light' : 'dark'} />
+      <StatusBar style={t.dark ? 'light' : 'dark'} hidden={kiosk} />
+      {kiosk ? <KioskMode /> : null}
+      <NotificationRouter />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg }, animation: 'slide_from_right' }}>
         <Stack.Screen name="(tabs)" />
       </Stack>

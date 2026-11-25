@@ -185,6 +185,15 @@ export function cleanSettings(raw: Raw, existing: CalendarSettings): CalendarSet
   return out;
 }
 
+/** When (phone clock, ms) the reminder for this event on this day should go off; null if it has no reminder. */
+export function reminderTime(ev: Pick<CalEvent, 'remind' | 'all_day' | 'start_time'>, day: Day): number | null {
+  if (ev.remind === null || ev.remind === undefined) return null;
+  const [hh, mm] = (ev.start_time || ALL_DAY_REMINDER_TIME).split(':').map(Number);
+  const d = parts(day);
+  const at = new Date(d.year, d.month - 1, d.day, hh, mm).getTime();
+  return ev.all_day ? (ev.remind >= 1440 ? at - ev.remind * 60_000 : at) : at - ev.remind * 60_000;
+}
+
 /**
  * (event, day) pairs whose reminder time has just passed, each returned once. Times are on the phone's own clock.
  * `now` is a real moment; the event times are read as local times.
@@ -199,10 +208,7 @@ export function dueReminders(data: CalendarData, now: Date, windowMinutes = 15):
       const day = addDays(today, ahead);
       if (!occursOn(ev, day)) continue;
       if (data.reminded[`${ev.id}:${day}`]) continue;
-      const [hh, mm] = (ev.start_time || ALL_DAY_REMINDER_TIME).split(':').map(Number);
-      const d = parts(day);
-      const at = new Date(d.year, d.month - 1, d.day, hh, mm).getTime();
-      const fire = ev.all_day ? (ev.remind >= 1440 ? at - ev.remind * 60_000 : at) : at - ev.remind * 60_000;
+      const fire = reminderTime(ev, day)!;
       if (fire <= now.getTime() && now.getTime() < fire + windowMinutes * 60_000) out.push({ event: ev, day });
     }
   }

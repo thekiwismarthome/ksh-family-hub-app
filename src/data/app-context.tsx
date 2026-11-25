@@ -18,6 +18,12 @@ import { localDocs } from '@/core/sync-local';
 import { mediaUrl } from '@/core/sync-address';
 import { phoneSecrets } from './secret-store';
 import { localToday, type Day } from '@/core/dates';
+import { parsePrefs, planReminders, DEFAULT_REMINDERS, type ReminderPrefs } from '@/core/reminders';
+import { applyPlan, askPermission, permission } from './reminder-scheduler';
+import { requestWidgetUpdate } from 'react-native-android-widget';
+import { todaySummary } from '@/core/widget-summary';
+import { todayWidget } from '@/widget/today-widget';
+import { WIDGET_NAME } from '@/widget/task-handler';
 import { migrate, type Db } from '@/core/db';
 import { MIGRATIONS } from '@/core/migrations';
 import { PeopleError, PeopleRepo, type Person } from '@/core/people';
@@ -68,6 +74,12 @@ type AppState = {
   lockKids(personId: string): Promise<void>;
   unlockKids(pin?: string): Promise<Result>;
   today: Day;
+  /** Reminders sent as phone notifications: on or off, and about whom. */
+  reminders: ReminderPrefs;
+  setReminders(prefs: ReminderPrefs): Promise<void>;
+  /** Kiosk mode (a wall tablet): the screen stays on and the phone's own bars are hidden. */
+  kiosk: boolean;
+  setKiosk(on: boolean): Promise<void>;
 };
 
 const Ctx = createContext<AppState | null>(null);
@@ -82,6 +94,8 @@ export function AppProvider({ children, loading, failed }: { children: ReactNode
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [actingId, setActingId] = useState<string | null>(null);
   const [kidsLock, setKidsLock] = useState<string | null>(null);
+  const [reminders, setRemindersState] = useState<ReminderPrefs>(DEFAULT_REMINDERS);
+  const [kiosk, setKioskState] = useState(false);
   const [rev, setRev] = useState(0);
   const [today, setToday] = useState<Day>(localToday());
   const repoRef = useRef<PeopleRepo | null>(null);
@@ -105,7 +119,7 @@ export function AppProvider({ children, loading, failed }: { children: ReactNode
         const cal = new CalendarStore(opened);
         const fin = new FinanceStore(opened);
         const rec = new RecipesStore(opened);
-        const [s, list, acting, lock] = await Promise.all([loadSettings(opened), repo.list(), getSetting(opened, 'acting'), getSetting(opened, 'kids_lock'), store.load(), shop.load(), cal.load(), fin.load(), rec.load()]);
+        const [s, list, acting, lock, remindJson, kioskFlag] = await Promise.all([loadSettings(opened), repo.list(), getSetting(opened, 'acting'), getSetting(opened, 'kids_lock'), getSetting(opened, 'reminders'), getSetting(opened, 'kiosk'), store.load(), shop.load(), cal.load(), fin.load(), rec.load()]);
         if (cancelled) return;
         repoRef.current = repo;
         storeRef.current = store;
@@ -131,6 +145,8 @@ export function AppProvider({ children, loading, failed }: { children: ReactNode
         await shop.mutate(d => { ensureList(d, new Date().toISOString()); });
         await cal.mutate(d => { pruneCalendar(d, localToday()); });
         setSettings(s);
+        setRemindersState(parsePrefs(remindJson));
+        setKioskState(kioskFlag === '1');
         setPeople(list);
         setActingId(acting);
         setKidsLock(lock && list.some(p => p.id === lock) ? lock : null);
@@ -182,6 +198,36 @@ export function AppProvider({ children, loading, failed }: { children: ReactNode
     return () => { sub.remove(); clearInterval(timer); };
   }, []);
 
+  // The phone keeps its own notifications for what is coming up, and rebuilds the list whenever the calendar, the chores or the choices change
+  useEffect(() => {
+    if (!db || !calendarRef.current || !storeRef.current) return;
+    let alive = true;
+    const timer = setTimeout(async () => {
+      const plan = planReminders(calendarRef.current!.data, storeRef.current!.data, reminders, new Date());
+      let state = await permission().catch(() => 'denied' as const);
+      // the first time there is something to remind about, ask once
+      if (state === 'undetermined' && plan.length && (await getSetting(db, 'reminders_asked')) !== '1') {
+        await setSetting(db, 'reminders_asked', '1');
+        state = await askPermission().catch(() => 'denied' as const);
+      }
+      if (alive) await applyPlan(state === 'granted' ? plan : []);
+    }, 800);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [db, rev, today, reminders]);
+
+  // The home-screen widget shows today, so it is redrawn whenever the calendar, the chores or the day change
+  useEffect(() => {
+    if (!db || !calendarRef.current || !storeRef.current) return;
+    const timer = setTimeout(() => {
+      const cal = calendarRef.current!.data, chores = storeRef.current!.data;
+      void requestWidgetUpdate({ widgetName: WIDGET_NAME, renderWidget: () => todayWidget(todaySummary(cal, chores, localToday())) }).catch(() => undefined);
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [db, rev, today]);
+
+  const setReminders = useCallback(async (prefs: ReminderPrefs) => { if (db) { setRemindersState(prefs); await setSetting(db, 'reminders', JSON.stringify(prefs)); } }, [db]);
+  const setKiosk = useCallback(async (on: boolean) => { if (db) { setKioskState(on); await setSetting(db, 'kiosk', on ? '1' : '0'); } }, [db]);
+
   const refreshPeople = useCallback(async () => { if (repoRef.current) { setPeople(await repoRef.current.list()); setRev(r => r + 1); } }, []);
   const setTheme = useCallback(async (id: string) => { if (db) { setSettings(s => ({ ...s, theme: id })); await setSetting(db, 'theme', id); } }, [db]);
   const setMode = useCallback(async (mode: Mode) => { if (db) { setSettings(s => ({ ...s, mode })); await setSetting(db, 'mode', mode); } }, [db]);
@@ -228,10 +274,10 @@ export function AppProvider({ children, loading, failed }: { children: ReactNode
 
   const value = useMemo<AppState | null>(
     () => (db && repoRef.current && storeRef.current && shoppingRef.current && calendarRef.current && financeRef.current && recipesRef.current && syncRef.current
-      ? { db, repo: repoRef.current, people, settings, refreshPeople, setTheme, setMode, setRegion, shopping: shoppingRef.current, shoppingData: shoppingRef.current.data, catalog, calendar: calendarRef.current, calendarData: calendarRef.current.data, finance: financeRef.current, financeData: financeRef.current.data, recipes: recipesRef.current, recipesData: recipesRef.current.data, sync: syncRef.current!, syncStatus, media: (u: string | null | undefined) => mediaUrl(u, syncRef.current?.config.lastGood ?? syncStatus.via), chores: storeRef.current, choresData: storeRef.current.data, person, actor, switchTo, kidsLock, lockKids, unlockKids, today }
+      ? { db, repo: repoRef.current, people, settings, refreshPeople, setTheme, setMode, setRegion, shopping: shoppingRef.current, shoppingData: shoppingRef.current.data, catalog, calendar: calendarRef.current, calendarData: calendarRef.current.data, finance: financeRef.current, financeData: financeRef.current.data, recipes: recipesRef.current, recipesData: recipesRef.current.data, sync: syncRef.current!, syncStatus, media: (u: string | null | undefined) => mediaUrl(u, syncRef.current?.config.lastGood ?? syncStatus.via), chores: storeRef.current, choresData: storeRef.current.data, person, actor, switchTo, kidsLock, lockKids, unlockKids, today, reminders, setReminders, kiosk, setKiosk }
       : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [db, people, settings, refreshPeople, setTheme, setMode, setRegion, catalog, rev, syncStatus, person, actor, switchTo, kidsLock, lockKids, unlockKids, today]);
+    [db, people, settings, refreshPeople, setTheme, setMode, setRegion, catalog, rev, syncStatus, person, actor, switchTo, kidsLock, lockKids, unlockKids, today, reminders, setReminders, kiosk, setKiosk]);
 
   if (error) return <>{failed(error)}</>;
   if (!value) return <>{loading}</>;
