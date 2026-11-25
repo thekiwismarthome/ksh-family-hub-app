@@ -29,4 +29,13 @@ export const MIGRATIONS: Migration[] = [
       CREATE TABLE docs (name TEXT PRIMARY KEY NOT NULL, json TEXT NOT NULL);
     `,
   },
+  {
+    version: 3,
+    sql: `
+      -- What the phone and Home Assistant last agreed on for each document, so the next sync knows who changed what
+      CREATE TABLE sync_base (name TEXT PRIMARY KEY NOT NULL, json TEXT NOT NULL, digest TEXT NOT NULL);
+      -- Details Home Assistant keeps about a person that the phone does not use (such as which login they are), kept so they go back unchanged
+      ALTER TABLE people ADD COLUMN extra TEXT;
+    `,
+  },
 ];

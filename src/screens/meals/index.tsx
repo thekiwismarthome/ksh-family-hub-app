@@ -39,7 +39,7 @@ export function MealsScreen() {
 function RecipesTab() {
   const t = useTheme();
   const router = useRouter();
-  const { recipesData } = useApp();
+  const { recipesData, media } = useApp();
   const { canEdit } = useRecipeActions();
   const [text, setText] = useState('');
   const [tag, setTag] = useState<string | null>(null);
@@ -74,7 +74,7 @@ function RecipesTab() {
       ) : list.map(r => (
         <Pressable key={r.id} accessibilityRole="button" accessibilityLabel={`Open ${r.name}`} onPress={() => open(r)}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: t.surface, borderRadius: 18, padding: 10, borderWidth: 1, borderColor: t.border }}>
-          {r.image_url ? <Image source={{ uri: r.image_url }} style={{ width: 64, height: 64, borderRadius: 12, backgroundColor: t.surface2 }} />
+          {media(r.image_url) ? <Image source={{ uri: media(r.image_url)! }} style={{ width: 64, height: 64, borderRadius: 12, backgroundColor: t.surface2 }} />
             : <View style={{ width: 64, height: 64, borderRadius: 12, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 28 }}>🍽️</Text></View>}
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={{ color: t.text, fontSize: 16, fontWeight: '800' }} numberOfLines={2}>{r.name}</Text>

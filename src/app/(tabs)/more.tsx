@@ -10,6 +10,7 @@ const ITEMS: { label: string; hint: string; icon: IconName; href: Href }[] = [
   { label: 'Finance', hint: 'Pocket money and spending', icon: 'piggy-bank', href: '/finance' },
   { label: "Kids' screen", hint: 'A big, bright screen for one child', icon: 'rocket-launch', href: '/kids' },
   { label: 'People & guests', hint: 'Who is in the family', icon: 'account-multiple', href: '/people' },
+  { label: 'Home Assistant', hint: 'Keep this app in step with your home, near or far', icon: 'home-assistant', href: '/homeassistant' },
   { label: 'Settings', hint: 'Theme, light and dark', icon: 'cog', href: '/settings' },
 ];
 

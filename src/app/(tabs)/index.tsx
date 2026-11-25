@@ -7,12 +7,13 @@ import { listTotals } from '@/core/shopping-logic';
 import { planWeek } from '@/core/recipes-logic';
 import { agenda, timeText } from '@/core/calendar-view';
 import { dayLabel } from '@/core/chores-view';
+import { ago } from '@/core/sync-address';
 import { useTheme } from '@/theme/theme';
 import { Text } from 'react-native';
 
 export default function Home() {
   const t = useTheme();
-  const { people, person, choresData, shoppingData, calendarData, recipesData, today } = useApp();
+  const { people, person, choresData, shoppingData, calendarData, recipesData, today, sync, syncStatus } = useApp();
   const meals = planWeek(recipesData, today)[0].meals;
   const comingUp = agenda(calendarData, today, 7, person ? { id: person.id, role: person.role } : null).flatMap(d => d.entries).slice(0, 3);
   const activeList = shoppingData.lists.find(l => l.active);
@@ -22,6 +23,15 @@ export default function Home() {
   return (
     <Screen title="Family Hub">
       <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }}>
+        {sync.config.enabled ? (
+          <Text accessibilityRole="text" style={{ color: syncStatus.phase === 'error' ? '#F0555B' : t.muted, fontSize: 12, textAlign: 'center' }}
+            onPress={() => router.push('/homeassistant')}>
+            {syncStatus.phase === 'syncing' ? 'Syncing with Home Assistant…'
+              : syncStatus.phase === 'idle' ? `Synced with Home Assistant · ${ago(syncStatus.lastSync)}`
+              : syncStatus.phase === 'error' ? `Home Assistant: ${syncStatus.message ?? 'needs attention'}`
+              : `Not connected to Home Assistant · changes will sync when it is back`}
+          </Text>
+        ) : null}
         {mine && (mine.todo.length + mine.waiting.length + mine.done.length + mine.overdue.length) > 0 ? (
           <Card style={{ gap: 4 }}>
             <Title>Today</Title>

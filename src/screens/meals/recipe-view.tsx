@@ -15,7 +15,7 @@ type Tab = 'ingredients' | 'method' | 'notes';
 export function RecipeView({ id }: { id: string }) {
   const t = useTheme();
   const router = useRouter();
-  const { recipesData, today } = useApp();
+  const { recipesData, today, media } = useApp();
   const { canEdit, canPlan, favourite, rate, toShopping, activeListName } = useRecipeActions();
   const recipe = recipesData.recipes.find(r => r.id === id) ?? null;
   const [tab, setTab] = useState<Tab>('ingredients');
@@ -40,7 +40,7 @@ export function RecipeView({ id }: { id: string }) {
   return (
     <Screen title={recipe.name} back={() => router.back()}>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
-        {recipe.image_url ? <Image source={{ uri: recipe.image_url }} style={{ width: '100%', height: 200, borderRadius: 20, backgroundColor: t.surface2 }} resizeMode="cover" accessibilityLabel={recipe.name} /> : null}
+        {media(recipe.image_url) ? <Image source={{ uri: media(recipe.image_url)! }} style={{ width: '100%', height: 200, borderRadius: 20, backgroundColor: t.surface2 }} resizeMode="cover" accessibilityLabel={recipe.name} /> : null}
 
         <Card style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

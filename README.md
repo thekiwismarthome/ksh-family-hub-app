@@ -15,7 +15,7 @@ Built with React Native and Expo. The family's data lives in SQLite on the phone
 | 3 | Shopping: lists, aisles, product catalogue for 9 regions, ticking off in the shop, price totals (works offline) | **done** |
 | 3b | Shopping extras: loyalty cards, supermarkets, barcode scan | later |
 | 4 | Calendar (month and coming up, events that repeat, chores alongside), Meals (recipes from a web page or by hand, scaling, meal plan, ingredients to the shopping list), Finance (Cash and Bank, pocket money paid automatically) | **done** |
-| 5 | Optional sync with Home Assistant (home Wi-Fi, Nabu Casa or VPN) | |
+| 5 | Optional sync with Home Assistant (home Wi-Fi, Nabu Casa or VPN): live updates, works offline and catches up, Home Assistant wins clashes. Needs the integration's new `ksh_sync` part (2026.11.4) | **done** (integration release pending) |
 | 6 | Reminders, widget, kiosk mode | |
 
 ## Develop

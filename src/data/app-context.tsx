@@ -13,6 +13,10 @@ import type { RecipesData } from '@/core/recipes-logic';
 import { RecipesStore } from '@/core/recipes-store';
 import { settlePocketMoney } from '@/core/pocket-settle';
 import { setMoneyCurrency } from '@/core/money';
+import { SyncService, type SyncStatus } from '@/core/sync-service';
+import { localDocs } from '@/core/sync-local';
+import { mediaUrl } from '@/core/sync-address';
+import { phoneSecrets } from './secret-store';
 import { localToday, type Day } from '@/core/dates';
 import { migrate, type Db } from '@/core/db';
 import { MIGRATIONS } from '@/core/migrations';
@@ -47,6 +51,11 @@ type AppState = {
   /** Recipes and the weekly meal plan. */
   recipes: RecipesStore;
   recipesData: RecipesData;
+  /** Syncing with Home Assistant (optional), and how it is going. */
+  sync: SyncService;
+  syncStatus: SyncStatus;
+  /** A picture address Home Assistant serves ("/local/…") made whole; other addresses pass through. */
+  media(url: string | null | undefined): string | null;
   /** The chores document and a number that changes whenever it does (so screens redraw). */
   chores: ChoresStore;
   choresData: ChoresData;
@@ -81,6 +90,8 @@ export function AppProvider({ children, loading, failed }: { children: ReactNode
   const calendarRef = useRef<CalendarStore | null>(null);
   const financeRef = useRef<FinanceStore | null>(null);
   const recipesRef = useRef<RecipesStore | null>(null);
+  const syncRef = useRef<SyncService | null>(null);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>({ phase: 'off', via: null, lastSync: null, message: null, docs: [] });
 
   useEffect(() => {
     let cancelled = false;
@@ -107,6 +118,15 @@ export function AppProvider({ children, loading, failed }: { children: ReactNode
         cal.subscribe(() => setRev(r => r + 1));
         fin.subscribe(() => setRev(r => r + 1));
         rec.subscribe(() => setRev(r => r + 1));
+        const service = new SyncService({
+          db: opened, docs: localDocs(opened, { chores: store, calendar: cal, finance: fin, shopping: shop, recipes: rec }, () => new Date().toISOString()),
+          secrets: phoneSecrets, socketFactory: url => new WebSocket(url) as any, now: () => new Date().toISOString(),
+          onApplied: docs => { if (docs.includes('people')) void repo.list().then(l => { if (!cancelled) setPeople(l); }); },
+        });
+        await service.load();
+        service.subscribe(setSyncStatus);
+        setSyncStatus(service.status);
+        syncRef.current = service;
         // there is always a list to add to
         await shop.mutate(d => { ensureList(d, new Date().toISOString()); });
         await cal.mutate(d => { pruneCalendar(d, localToday()); });
@@ -122,6 +142,32 @@ export function AppProvider({ children, loading, failed }: { children: ReactNode
     return () => { cancelled = true; };
   }, []);
 
+  // Syncing with Home Assistant: when the app opens or comes back, when something changes on the phone or at home, and once a minute as a safety net
+  const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const requestSync = useCallback((delay = 1500) => {
+    const service = syncRef.current;
+    if (!service) return;
+    if (syncTimer.current) clearTimeout(syncTimer.current);
+    syncTimer.current = setTimeout(() => { void service.syncNow(); }, delay);
+  }, []);
+  useEffect(() => {
+    const service = syncRef.current;
+    if (!db || !service) return;
+    service.onRemoteChange(() => requestSync(400));
+    void service.syncNow();
+    const sub = RNAppState.addEventListener('change', s => { if (s === 'active') void service.syncNow(); else service.pause(); });
+    const timer = setInterval(() => { if (RNAppState.currentState === 'active') void service.syncNow(); }, 60_000);
+    return () => { sub.remove(); clearInterval(timer); };
+  }, [db, requestSync]);
+  // A change made on the phone is sent a couple of seconds later (nothing happens unless syncing is switched on and something really changed)
+  useEffect(() => {
+    const service = syncRef.current;
+    if (!db || !service || !service.config.enabled) return;
+    let alive = true;
+    void service.hasLocalChanges().then(changed => { if (alive && changed) requestSync(2000); });
+    return () => { alive = false; };
+  }, [db, rev, requestSync]);
+
   // Pocket money for finished weeks or months is paid when the app opens and whenever the day changes
   useEffect(() => {
     if (!db || !storeRef.current || !financeRef.current) return;
@@ -136,7 +182,7 @@ export function AppProvider({ children, loading, failed }: { children: ReactNode
     return () => { sub.remove(); clearInterval(timer); };
   }, []);
 
-  const refreshPeople = useCallback(async () => { if (repoRef.current) setPeople(await repoRef.current.list()); }, []);
+  const refreshPeople = useCallback(async () => { if (repoRef.current) { setPeople(await repoRef.current.list()); setRev(r => r + 1); } }, []);
   const setTheme = useCallback(async (id: string) => { if (db) { setSettings(s => ({ ...s, theme: id })); await setSetting(db, 'theme', id); } }, [db]);
   const setMode = useCallback(async (mode: Mode) => { if (db) { setSettings(s => ({ ...s, mode })); await setSetting(db, 'mode', mode); } }, [db]);
 
@@ -181,11 +227,11 @@ export function AppProvider({ children, loading, failed }: { children: ReactNode
   }, [people, db]);
 
   const value = useMemo<AppState | null>(
-    () => (db && repoRef.current && storeRef.current && shoppingRef.current && calendarRef.current && financeRef.current && recipesRef.current
-      ? { db, repo: repoRef.current, people, settings, refreshPeople, setTheme, setMode, setRegion, shopping: shoppingRef.current, shoppingData: shoppingRef.current.data, catalog, calendar: calendarRef.current, calendarData: calendarRef.current.data, finance: financeRef.current, financeData: financeRef.current.data, recipes: recipesRef.current, recipesData: recipesRef.current.data, chores: storeRef.current, choresData: storeRef.current.data, person, actor, switchTo, kidsLock, lockKids, unlockKids, today }
+    () => (db && repoRef.current && storeRef.current && shoppingRef.current && calendarRef.current && financeRef.current && recipesRef.current && syncRef.current
+      ? { db, repo: repoRef.current, people, settings, refreshPeople, setTheme, setMode, setRegion, shopping: shoppingRef.current, shoppingData: shoppingRef.current.data, catalog, calendar: calendarRef.current, calendarData: calendarRef.current.data, finance: financeRef.current, financeData: financeRef.current.data, recipes: recipesRef.current, recipesData: recipesRef.current.data, sync: syncRef.current!, syncStatus, media: (u: string | null | undefined) => mediaUrl(u, syncRef.current?.config.lastGood ?? syncStatus.via), chores: storeRef.current, choresData: storeRef.current.data, person, actor, switchTo, kidsLock, lockKids, unlockKids, today }
       : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [db, people, settings, refreshPeople, setTheme, setMode, setRegion, catalog, rev, person, actor, switchTo, kidsLock, lockKids, unlockKids, today]);
+    [db, people, settings, refreshPeople, setTheme, setMode, setRegion, catalog, rev, syncStatus, person, actor, switchTo, kidsLock, lockKids, unlockKids, today]);
 
   if (error) return <>{failed(error)}</>;
   if (!value) return <>{loading}</>;

@@ -13,7 +13,7 @@ test('migrations run once and can be repeated safely', async () => {
   const { db } = await make();
   await migrate(db, MIGRATIONS);
   const v = await db.all<{ version: number }>('SELECT version FROM schema_version');
-  assert.deepEqual(v.map(r => r.version), [1, 2]);
+  assert.deepEqual(v.map(r => r.version), [1, 2, 3]);
 });
 
 test('adding people: colours rotate, preferred name wins, nothing is added for you', async () => {
