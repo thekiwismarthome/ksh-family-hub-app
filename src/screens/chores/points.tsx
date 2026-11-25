@@ -126,7 +126,7 @@ export function PointsTab() {
             );
           })}
           {!people.some(p => p.role === 'child') ? <Body muted>Add a child to set up pocket money.</Body> : null}
-          <Label>Paid into the Finance part once it is ready in this app.</Label>
+          <Label>Paid into their account in Finance when the week or month ends.</Label>
         </Card>
       ) : null}
 

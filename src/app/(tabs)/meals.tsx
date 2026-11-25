@@ -1,5 +1,5 @@
-import { ComingSoon } from '@/components/coming-soon';
+import { MealsScreen } from '@/screens/meals';
 
 export default function Meals() {
-  return <ComingSoon title="Meals" what="Recipes, the weekly meal planner and cooking timers." />;
+  return <MealsScreen />;
 }

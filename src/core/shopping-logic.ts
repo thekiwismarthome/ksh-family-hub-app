@@ -206,7 +206,23 @@ const money = (v: unknown): number | null => {
 };
 /** The price of one unit (one litre, one egg) from the price of the usual amount. */
 export const unitPrice = (p: Pick<Product, 'price' | 'default_quantity'>): number | null =>
-  p.price === null ? null : Math.round((p.price / (p.default_quantity || 1)) * 1000) / 1000;
+  p.price === null ? null : Math.round((p.price / (p.default_quantity || 1)) * 1e6) / 1e6;
+
+/** Units that can be swapped for each other, with how big each is in the family's smallest unit. */
+const SIZE: Record<string, ['mass' | 'volume', number]> = { g: ['mass', 1], kg: ['mass', 1000], mL: ['volume', 1], L: ['volume', 1000] };
+
+/**
+ * What one `unit` of this product costs. The catalogue prices per its own unit (per litre), so 150 mL costs a thousandth of a
+ * litre each; a unit that cannot be turned into the product's own (cups, packs) gets no price rather than a wrong one.
+ */
+export function priceInUnit(p: Pick<Product, 'price' | 'default_quantity' | 'default_unit'>, unit: string): number | null {
+  const base = unitPrice(p);
+  if (base === null) return null;
+  if (unit === p.default_unit) return base;
+  const from = SIZE[p.default_unit], to = SIZE[unit];
+  if (!from || !to || from[0] !== to[0]) return null;
+  return Math.round(base * (to[1] / from[1]) * 1e6) / 1e6;
+}
 const totalOf = (quantity: number, price: number | null): number | null => (price === null ? null : Math.round(quantity * price * 100) / 100);
 
 function itemOf(data: ShoppingData, itemId: string): Item {
@@ -240,7 +256,7 @@ export function addItem(data: ShoppingData, catalog: Catalog, listId: string, ra
   const category_id = asked ?? product?.category_id ?? FALLBACK_CATEGORY;
   const unit = text(raw.unit, 12) || product?.default_unit || 'ea';
   const quantity = positive(raw.quantity, product?.default_quantity ?? 1);
-  const price = raw.price === undefined ? (product ? unitPrice(product) : null) : money(raw.price);
+  const price = raw.price === undefined ? (product ? priceInUnit(product, unit) : null) : money(raw.price);
   const itemName = product && norm(product.name) === norm(name) ? product.name : name;
 
   const items = (data.items[listId] ??= []);

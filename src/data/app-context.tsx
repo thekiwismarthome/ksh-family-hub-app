@@ -5,6 +5,14 @@ import { canSwitchTo, startingPerson } from '@/core/actor';
 import { ChoresStore } from '@/core/chores-store';
 import { catalogFor, ensureList, type Catalog, type ShoppingData } from '@/core/shopping-logic';
 import { ShoppingStore } from '@/core/shopping-store';
+import { prune as pruneCalendar, type CalendarData } from '@/core/calendar-logic';
+import { CalendarStore } from '@/core/calendar-store';
+import type { FinanceData } from '@/core/finance-logic';
+import { FinanceStore } from '@/core/finance-store';
+import type { RecipesData } from '@/core/recipes-logic';
+import { RecipesStore } from '@/core/recipes-store';
+import { settlePocketMoney } from '@/core/pocket-settle';
+import { setMoneyCurrency } from '@/core/money';
 import { localToday, type Day } from '@/core/dates';
 import { migrate, type Db } from '@/core/db';
 import { MIGRATIONS } from '@/core/migrations';
@@ -30,6 +38,15 @@ type AppState = {
   shopping: ShoppingStore;
   shoppingData: ShoppingData;
   catalog: Catalog;
+  /** The family calendar document. */
+  calendar: CalendarStore;
+  calendarData: CalendarData;
+  /** The pocket money accounts (Cash and Bank for each child). */
+  finance: FinanceStore;
+  financeData: FinanceData;
+  /** Recipes and the weekly meal plan. */
+  recipes: RecipesStore;
+  recipesData: RecipesData;
   /** The chores document and a number that changes whenever it does (so screens redraw). */
   chores: ChoresStore;
   choresData: ChoresData;
@@ -61,6 +78,9 @@ export function AppProvider({ children, loading, failed }: { children: ReactNode
   const repoRef = useRef<PeopleRepo | null>(null);
   const storeRef = useRef<ChoresStore | null>(null);
   const shoppingRef = useRef<ShoppingStore | null>(null);
+  const calendarRef = useRef<CalendarStore | null>(null);
+  const financeRef = useRef<FinanceStore | null>(null);
+  const recipesRef = useRef<RecipesStore | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -71,15 +91,25 @@ export function AppProvider({ children, loading, failed }: { children: ReactNode
         const repo = new PeopleRepo(opened, phonePlatform);
         const store = new ChoresStore(opened);
         const shop = new ShoppingStore(opened);
-        const [s, list, acting, lock] = await Promise.all([loadSettings(opened), repo.list(), getSetting(opened, 'acting'), getSetting(opened, 'kids_lock'), store.load(), shop.load()]);
+        const cal = new CalendarStore(opened);
+        const fin = new FinanceStore(opened);
+        const rec = new RecipesStore(opened);
+        const [s, list, acting, lock] = await Promise.all([loadSettings(opened), repo.list(), getSetting(opened, 'acting'), getSetting(opened, 'kids_lock'), store.load(), shop.load(), cal.load(), fin.load(), rec.load()]);
         if (cancelled) return;
         repoRef.current = repo;
         storeRef.current = store;
         shoppingRef.current = shop;
+        calendarRef.current = cal;
+        financeRef.current = fin;
+        recipesRef.current = rec;
         store.subscribe(() => setRev(r => r + 1));
         shop.subscribe(() => setRev(r => r + 1));
+        cal.subscribe(() => setRev(r => r + 1));
+        fin.subscribe(() => setRev(r => r + 1));
+        rec.subscribe(() => setRev(r => r + 1));
         // there is always a list to add to
         await shop.mutate(d => { ensureList(d, new Date().toISOString()); });
+        await cal.mutate(d => { pruneCalendar(d, localToday()); });
         setSettings(s);
         setPeople(list);
         setActingId(acting);
@@ -91,6 +121,12 @@ export function AppProvider({ children, loading, failed }: { children: ReactNode
     })();
     return () => { cancelled = true; };
   }, []);
+
+  // Pocket money for finished weeks or months is paid when the app opens and whenever the day changes
+  useEffect(() => {
+    if (!db || !storeRef.current || !financeRef.current) return;
+    settlePocketMoney(storeRef.current, financeRef.current, today, new Date().toISOString()).catch(() => undefined);
+  }, [db, today]);
 
   // "Today" moves on at midnight, and when the app comes back from the background
   useEffect(() => {
@@ -106,6 +142,7 @@ export function AppProvider({ children, loading, failed }: { children: ReactNode
 
   const setRegion = useCallback(async (region: string) => { if (db) { setSettings(s => ({ ...s, region })); await setSetting(db, 'region', region); } }, [db]);
   const catalog = useMemo(() => catalogFor(settings.region || getLocales()[0]?.regionCode || 'NZ'), [settings.region]);
+  setMoneyCurrency(catalog.currency);
 
   const person = useMemo(() => startingPerson(people, actingId), [people, actingId]);
   const actor = useMemo<Actor | null>(() => (person ? { id: person.id, role: person.role } : null), [person]);
@@ -144,8 +181,8 @@ export function AppProvider({ children, loading, failed }: { children: ReactNode
   }, [people, db]);
 
   const value = useMemo<AppState | null>(
-    () => (db && repoRef.current && storeRef.current && shoppingRef.current
-      ? { db, repo: repoRef.current, people, settings, refreshPeople, setTheme, setMode, setRegion, shopping: shoppingRef.current, shoppingData: shoppingRef.current.data, catalog, chores: storeRef.current, choresData: storeRef.current.data, person, actor, switchTo, kidsLock, lockKids, unlockKids, today }
+    () => (db && repoRef.current && storeRef.current && shoppingRef.current && calendarRef.current && financeRef.current && recipesRef.current
+      ? { db, repo: repoRef.current, people, settings, refreshPeople, setTheme, setMode, setRegion, shopping: shoppingRef.current, shoppingData: shoppingRef.current.data, catalog, calendar: calendarRef.current, calendarData: calendarRef.current.data, finance: financeRef.current, financeData: financeRef.current.data, recipes: recipesRef.current, recipesData: recipesRef.current.data, chores: storeRef.current, choresData: storeRef.current.data, person, actor, switchTo, kidsLock, lockKids, unlockKids, today }
       : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [db, people, settings, refreshPeople, setTheme, setMode, setRegion, catalog, rev, person, actor, switchTo, kidsLock, lockKids, unlockKids, today]);

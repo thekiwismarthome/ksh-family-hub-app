@@ -42,4 +42,4 @@ export function useActions(as?: L.Actor | null) {
   };
 }
 
-export const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+export { money } from '@/core/money';

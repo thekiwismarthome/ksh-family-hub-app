@@ -21,7 +21,7 @@ function PeoplePicker({ people, value, onChange, anyoneHint }: { people: Person[
         <Chip label="Anyone" on={!value.length} onPress={() => onChange([])} />
         {people.map(p => <Chip key={p.id} label={`${p.emoji} ${displayName(p)}`} on={value.includes(p.id)} color={p.color} onPress={() => toggle(p.id)} />)}
       </View>
-      {anyoneHint ? <Text style={{ fontSize: 12, opacity: 0.7 }}>{anyoneHint}</Text> : null}
+      {anyoneHint ? <Body muted style={{ fontSize: 12, lineHeight: 16 }}>{anyoneHint}</Body> : null}
     </View>
   );
 }

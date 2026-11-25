@@ -14,7 +14,7 @@ Built with React Native and Expo. The family's data lives in SQLite on the phone
 | 2 | Chores, routines, points, rewards, pocket-money rules and the kids screen | **done** |
 | 3 | Shopping: lists, aisles, product catalogue for 9 regions, ticking off in the shop, price totals (works offline) | **done** |
 | 3b | Shopping extras: loyalty cards, supermarkets, barcode scan | later |
-| 4 | Calendar, Meals, Finance | |
+| 4 | Calendar (month and coming up, events that repeat, chores alongside), Meals (recipes from a web page or by hand, scaling, meal plan, ingredients to the shopping list), Finance (Cash and Bank, pocket money paid automatically) | **done** |
 | 5 | Optional sync with Home Assistant (home Wi-Fi, Nabu Casa or VPN) | |
 | 6 | Reminders, widget, kiosk mode | |
 

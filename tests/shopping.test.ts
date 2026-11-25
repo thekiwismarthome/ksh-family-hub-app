@@ -53,6 +53,26 @@ test('a name the catalogue knows takes its aisle, unit, amount and price', () =>
   assert.equal(d.custom_products.length, 0);
 });
 
+test('a price follows the unit chosen: 150 mL of a per-litre product costs a fraction, and units that cannot be converted get no price', () => {
+  const d = fresh();
+  const list = d.lists[0].id;
+  const litre = S.addItem(d, nz, list, { name: 'Milk - Whole', quantity: 2, unit: 'L' }, NOW).item;
+  assert.equal(litre.estimated_total, 4.29);
+  const small = S.addItem(d, nz, list, { name: 'Milk - Whole', quantity: 150, unit: 'mL' }, NOW).item;
+  assert.equal(small.unit, 'mL');
+  assert.equal(small.price, 0.002145);
+  assert.equal(small.estimated_total, 0.32, '150 mL is 0.32, not 150 times the price of a litre');
+  const cups = S.addItem(d, nz, list, { name: 'Milk - Whole', quantity: 2, unit: 'cup' }, NOW).item;
+  assert.equal(cups.price, null);
+  assert.equal(cups.estimated_total, null);
+  // grams of a per-kilo product
+  const mince = S.addItem(d, nz, list, { name: 'Beef Mince', quantity: 500, unit: 'g' }, NOW).item;
+  const kilo = S.exactProduct(d, nz, 'Beef Mince')!;
+  assert.equal(mince.estimated_total, Math.round(S.unitPrice(kilo)! * 0.5 * 100) / 100);
+  assert.equal(S.priceInUnit({ price: 10, default_quantity: 1, default_unit: 'ea' }, 'kg'), null);
+  assert.equal(S.priceInUnit({ price: null, default_quantity: 1, default_unit: 'kg' }, 'kg'), null);
+});
+
 test('an alias finds the product too', () => {
   const d = fresh();
   const { item } = S.addItem(d, nz, d.lists[0].id, { name: 'skim milk' }, NOW);
