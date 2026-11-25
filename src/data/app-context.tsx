@@ -1,0 +1,162 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState as RNAppState } from 'react-native';
+import { getLocales } from 'expo-localization';
+import { canSwitchTo, startingPerson } from '@/core/actor';
+import { ChoresStore } from '@/core/chores-store';
+import { catalogFor, ensureList, type Catalog, type ShoppingData } from '@/core/shopping-logic';
+import { ShoppingStore } from '@/core/shopping-store';
+import { localToday, type Day } from '@/core/dates';
+import { migrate, type Db } from '@/core/db';
+import { MIGRATIONS } from '@/core/migrations';
+import { PeopleError, PeopleRepo, type Person } from '@/core/people';
+import { DEFAULT_SETTINGS, getSetting, loadSettings, setSetting, type Mode, type Settings } from '@/core/settings';
+import type { Actor, ChoresData } from '@/core/chores-logic';
+import { openExpoDb } from './expo-db';
+import { phonePlatform } from './platform';
+
+type Result = { ok: true } | { ok: false; error: string };
+
+type AppState = {
+  db: Db;
+  repo: PeopleRepo;
+  people: Person[];
+  settings: Settings;
+  refreshPeople(): Promise<void>;
+  setTheme(id: string): Promise<void>;
+  setMode(mode: Mode): Promise<void>;
+  /** Which country's products and aisles the shopping lists use. */
+  setRegion(region: string): Promise<void>;
+  /** The shopping document and the product catalogue for the chosen region. */
+  shopping: ShoppingStore;
+  shoppingData: ShoppingData;
+  catalog: Catalog;
+  /** The chores document and a number that changes whenever it does (so screens redraw). */
+  chores: ChoresStore;
+  choresData: ChoresData;
+  /** Who is using the app now (null until someone has been added). */
+  person: Person | null;
+  actor: Actor | null;
+  switchTo(personId: string, pin?: string): Promise<Result>;
+  /** The kids' screen is locked on this child until an adult unlocks it. */
+  kidsLock: string | null;
+  lockKids(personId: string): Promise<void>;
+  unlockKids(pin?: string): Promise<Result>;
+  today: Day;
+};
+
+const Ctx = createContext<AppState | null>(null);
+
+const wrongPin = (e: unknown): Result => ({ ok: false, error: e instanceof PeopleError && e.code === 'locked' ? 'Too many tries. Wait a minute.' : 'That PIN is not right' });
+
+/** Opens the database, brings it up to date and loads what every screen needs. Renders nothing until that is done. */
+export function AppProvider({ children, loading, failed }: { children: ReactNode; loading: ReactNode; failed: (message: string) => ReactNode }) {
+  const [db, setDb] = useState<Db | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [people, setPeople] = useState<Person[]>([]);
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [actingId, setActingId] = useState<string | null>(null);
+  const [kidsLock, setKidsLock] = useState<string | null>(null);
+  const [rev, setRev] = useState(0);
+  const [today, setToday] = useState<Day>(localToday());
+  const repoRef = useRef<PeopleRepo | null>(null);
+  const storeRef = useRef<ChoresStore | null>(null);
+  const shoppingRef = useRef<ShoppingStore | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const opened = await openExpoDb();
+        await migrate(opened, MIGRATIONS);
+        const repo = new PeopleRepo(opened, phonePlatform);
+        const store = new ChoresStore(opened);
+        const shop = new ShoppingStore(opened);
+        const [s, list, acting, lock] = await Promise.all([loadSettings(opened), repo.list(), getSetting(opened, 'acting'), getSetting(opened, 'kids_lock'), store.load(), shop.load()]);
+        if (cancelled) return;
+        repoRef.current = repo;
+        storeRef.current = store;
+        shoppingRef.current = shop;
+        store.subscribe(() => setRev(r => r + 1));
+        shop.subscribe(() => setRev(r => r + 1));
+        // there is always a list to add to
+        await shop.mutate(d => { ensureList(d, new Date().toISOString()); });
+        setSettings(s);
+        setPeople(list);
+        setActingId(acting);
+        setKidsLock(lock && list.some(p => p.id === lock) ? lock : null);
+        setDb(opened);
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  // "Today" moves on at midnight, and when the app comes back from the background
+  useEffect(() => {
+    const refresh = () => setToday(localToday());
+    const sub = RNAppState.addEventListener('change', s => { if (s === 'active') refresh(); });
+    const timer = setInterval(refresh, 60_000);
+    return () => { sub.remove(); clearInterval(timer); };
+  }, []);
+
+  const refreshPeople = useCallback(async () => { if (repoRef.current) setPeople(await repoRef.current.list()); }, []);
+  const setTheme = useCallback(async (id: string) => { if (db) { setSettings(s => ({ ...s, theme: id })); await setSetting(db, 'theme', id); } }, [db]);
+  const setMode = useCallback(async (mode: Mode) => { if (db) { setSettings(s => ({ ...s, mode })); await setSetting(db, 'mode', mode); } }, [db]);
+
+  const setRegion = useCallback(async (region: string) => { if (db) { setSettings(s => ({ ...s, region })); await setSetting(db, 'region', region); } }, [db]);
+  const catalog = useMemo(() => catalogFor(settings.region || getLocales()[0]?.regionCode || 'NZ'), [settings.region]);
+
+  const person = useMemo(() => startingPerson(people, actingId), [people, actingId]);
+  const actor = useMemo<Actor | null>(() => (person ? { id: person.id, role: person.role } : null), [person]);
+
+  const switchTo = useCallback(async (personId: string, pin?: string): Promise<Result> => {
+    const target = people.find(p => p.id === personId);
+    const repo = repoRef.current;
+    if (!target || !repo || !db) return { ok: false, error: 'That person is not here any more' };
+    const check = canSwitchTo(person, target);
+    if (!check.ok) return { ok: false, error: check.reason };
+    if (check.needsPin) {
+      try { if (!(await repo.checkPin(target.id, pin ?? ''))) return { ok: false, error: 'That PIN is not right' }; }
+      catch (e) { return wrongPin(e); }
+    }
+    setActingId(target.id);
+    await setSetting(db, 'acting', target.id);
+    return { ok: true };
+  }, [people, person, db]);
+
+  const lockKids = useCallback(async (personId: string) => { if (db) { setKidsLock(personId); await setSetting(db, 'kids_lock', personId); } }, [db]);
+  const unlockKids = useCallback(async (pin?: string): Promise<Result> => {
+    const repo = repoRef.current;
+    if (!repo || !db) return { ok: false, error: 'Not ready' };
+    const adults = people.filter(p => p.role === 'adult');
+    const protectedAdults = adults.filter(p => p.hasPin);
+    if (protectedAdults.length) {
+      let ok = false;
+      for (const a of protectedAdults) {
+        try { if (await repo.checkPin(a.id, pin ?? '')) { ok = true; break; } } catch (e) { return wrongPin(e); }
+      }
+      if (!ok) return { ok: false, error: 'That PIN is not right' };
+    }
+    setKidsLock(null);
+    await setSetting(db, 'kids_lock', '');
+    return { ok: true };
+  }, [people, db]);
+
+  const value = useMemo<AppState | null>(
+    () => (db && repoRef.current && storeRef.current && shoppingRef.current
+      ? { db, repo: repoRef.current, people, settings, refreshPeople, setTheme, setMode, setRegion, shopping: shoppingRef.current, shoppingData: shoppingRef.current.data, catalog, chores: storeRef.current, choresData: storeRef.current.data, person, actor, switchTo, kidsLock, lockKids, unlockKids, today }
+      : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [db, people, settings, refreshPeople, setTheme, setMode, setRegion, catalog, rev, person, actor, switchTo, kidsLock, lockKids, unlockKids, today]);
+
+  if (error) return <>{failed(error)}</>;
+  if (!value) return <>{loading}</>;
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useApp(): AppState {
+  const v = useContext(Ctx);
+  if (!v) throw new Error('useApp must be used inside AppProvider');
+  return v;
+}

@@ -1,56 +1,49 @@
-# Welcome to your Expo app 👋
+# KSH Family Hub (Android app)
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+The Family Hub as a real Android app, not a web page in a wrapper: chores, shopping, meals, a calendar and pocket money
+that work on the phone with no server. Home Assistant is optional, for syncing the family's data between phones and the
+[Home Assistant integration](https://github.com/thekiwismarthome/ksh-family-hub).
 
-## Get started
+Built with React Native and Expo. The family's data lives in SQLite on the phone.
 
-1. Install dependencies
+## Status
 
-   ```bash
-   npm install
-   ```
+| Stage | What | State |
+| --- | --- | --- |
+| 1 | Foundation: app shell, ten themes (light and dark), local database, People & guests with PINs | **done** |
+| 2 | Chores, routines, points, rewards, pocket-money rules and the kids screen | **done** |
+| 3 | Shopping: lists, aisles, product catalogue for 9 regions, ticking off in the shop, price totals (works offline) | **done** |
+| 3b | Shopping extras: loyalty cards, supermarkets, barcode scan | later |
+| 4 | Calendar, Meals, Finance | |
+| 5 | Optional sync with Home Assistant (home Wi-Fi, Nabu Casa or VPN) | |
+| 6 | Reminders, widget, kiosk mode | |
 
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Develop
 
 ```bash
-npm run reset-project
+npm install
+npm test                    # the rules (people, PINs, database) run in Node, no phone needed
+npm run typecheck
+npx expo start --android    # on a phone or emulator
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Build an APK to install by hand (JDK 21 and the Android SDK needed):
 
-### Other setup steps
+```bash
+npx expo prebuild --platform android
+cd android && JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./gradlew assembleRelease
+# android/app/build/outputs/apk/release/app-release.apk
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## How it is organised
 
-## Learn more
+```
+src/core/     the rules, with no phone code in them, so they are tested in Node (people, PINs, chores, routines, points, rewards, pocket money)
+src/data/     the phone side: SQLite, crypto, the app's state
+src/theme/    the ten themes (generated from the Home Assistant integration by tools/import-themes.mjs)
+src/app/      the screens (Expo Router)
+tests/        the rules' tests; tests/golden/chores.json is recorded from the Home Assistant integration (tools/gen_golden.py) and the TypeScript rules must match it step by step
+```
 
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+The rules are written to match the Home Assistant integration (for example a PIN is kept as `sha256("salt:pin")`), so
+the two can be synced later.

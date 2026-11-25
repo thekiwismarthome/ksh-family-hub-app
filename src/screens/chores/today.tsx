@@ -1,0 +1,93 @@
+import { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { Body, Button, Card, Faces, Title } from '@/components/ui';
+import { addDays } from '@/core/dates';
+import { dayLabel, dayView, type Row } from '@/core/chores-view';
+import { displayName } from '@/core/people';
+import { useApp } from '@/data/app-context';
+import { useTheme } from '@/theme/theme';
+import { ChoreForm } from './forms';
+import { useActions } from './actions';
+
+export function TodayTab({ filter }: { filter: string | null }) {
+  const t = useTheme();
+  const { choresData, people, person, today } = useApp();
+  const { complete, approve, reject, reopen } = useActions();
+  const [day, setDay] = useState(today);
+  const [editing, setEditing] = useState<L | null | undefined>(undefined);
+  const view = dayView(choresData, day, today, filter, person ? { id: person.id, role: person.role } : null);
+  const isAdult = person?.role === 'adult';
+  const who = (ids: string[]) => people.filter(p => ids.includes(p.id));
+
+  const ChoreRow = ({ row, kind }: { row: Row; kind: 'todo' | 'waiting' | 'done' | 'overdue' }) => {
+    const { chore, item } = row;
+    const doneBy = item.done_by ? people.find(p => p.id === item.done_by) : null;
+    const faces = chore.assignees.length ? who(chore.assignees) : [];
+    const can = row.canDo;
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}>
+        {kind === 'todo' || kind === 'overdue' ? (
+          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: false, disabled: !can }} accessibilityLabel={`Mark ${chore.name} done`} disabled={!can}
+            onPress={() => complete(chore.id, item.date)} hitSlop={6}
+            style={{ width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: can ? t.accent : t.border, alignItems: 'center', justifyContent: 'center' }} />
+        ) : (
+          <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: kind === 'done' ? t.accent : t.surface2, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: kind === 'done' ? t.accentInk : t.muted, fontWeight: '800' }}>{kind === 'done' ? '✓' : '…'}</Text>
+          </View>
+        )}
+        <Pressable style={{ flex: 1 }} disabled={!isAdult} onPress={() => setEditing(chore)} accessibilityRole={isAdult ? 'button' : undefined} accessibilityLabel={isAdult ? `Edit ${chore.name}` : undefined}>
+          <Text style={{ color: t.text, fontSize: 16, fontWeight: '700', textDecorationLine: kind === 'done' ? 'line-through' : 'none', opacity: kind === 'done' ? 0.6 : 1 }}>{chore.emoji} {chore.name}</Text>
+          <Text style={{ color: t.muted, fontSize: 12 }}>
+            {[chore.points ? `${chore.points} pt${chore.points === 1 ? '' : 's'}` : null, chore.due_time ? `by ${chore.due_time}` : null,
+              kind === 'overdue' ? dayLabel(item.date, today) : null, item.status === 'rejected' ? `Sent back${item.note ? `: ${item.note}` : ''}` : null,
+              kind === 'waiting' && doneBy ? `${displayName(doneBy)} says it is done` : null].filter(Boolean).join(' · ')}
+          </Text>
+        </Pressable>
+        {faces.length && !filter ? <Faces people={faces} /> : null}
+        {kind === 'waiting' && isAdult ? (
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Button label="✓" onPress={() => approve(chore.id, item.date)} style={{ paddingHorizontal: 16, paddingVertical: 8 }} />
+            <Button kind="quiet" label="↩" onPress={() => reject(chore.id, item.date)} style={{ paddingHorizontal: 14, paddingVertical: 8 }} />
+          </View>
+        ) : null}
+        {kind === 'waiting' && !isAdult && person?.id === item.done_by ? <Button kind="quiet" label="Undo" onPress={() => reopen(chore.id, item.date)} style={{ paddingVertical: 8, paddingHorizontal: 14 }} /> : null}
+        {kind === 'done' && isAdult ? <Button kind="quiet" label="Undo" onPress={() => reopen(chore.id, item.date)} style={{ paddingVertical: 8, paddingHorizontal: 14 }} /> : null}
+      </View>
+    );
+  };
+
+  const section = (title: string, rows: Row[], kind: 'todo' | 'waiting' | 'done' | 'overdue') => rows.length ? (
+    <Card style={{ paddingVertical: 8 }}>
+      <Text style={{ color: kind === 'overdue' ? '#e5484d' : t.muted, fontSize: 12, fontWeight: '800', letterSpacing: 0.5, textTransform: 'uppercase', marginTop: 4 }}>{title} · {rows.length}</Text>
+      {rows.map(r => <ChoreRow key={`${r.chore.id}:${r.item.date}`} row={r} kind={kind} />)}
+    </Card>
+  ) : null;
+
+  const empty = !view.todo.length && !view.waiting.length && !view.done.length && !view.overdue.length;
+  return (
+    <View style={{ gap: 14 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Button kind="quiet" label="‹" onPress={() => setDay(addDays(day, -1))} style={{ paddingHorizontal: 18 }} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Go to today" onPress={() => setDay(today)} style={{ flex: 1, alignItems: 'center' }}>
+          <Text style={{ color: t.text, fontSize: 18, fontWeight: '800' }}>{dayLabel(day, today)}</Text>
+          {day !== today ? <Text style={{ color: t.accent, fontSize: 12, fontWeight: '700' }}>Back to today</Text> : null}
+        </Pressable>
+        <Button kind="quiet" label="›" onPress={() => setDay(addDays(day, 1))} style={{ paddingHorizontal: 18 }} />
+      </View>
+      {section('Behind', view.overdue, 'overdue')}
+      {section('To do', view.todo, 'todo')}
+      {section('Waiting for a grown-up', view.waiting, 'waiting')}
+      {section('Done', view.done, 'done')}
+      {empty ? (
+        <Card style={{ gap: 6 }}>
+          <Title>Nothing to do</Title>
+          <Body muted>{choresData.chores.length ? 'No chores on this day.' : isAdult ? 'Add the first chore to get started.' : 'A grown-up has not added any chores yet.'}</Body>
+        </Card>
+      ) : null}
+      {isAdult ? <Button label="Add a chore" onPress={() => setEditing(null)} /> : null}
+      <ChoreForm chore={editing} onClose={() => setEditing(undefined)} />
+    </View>
+  );
+}
+
+type L = import('@/core/chores-logic').Chore;
