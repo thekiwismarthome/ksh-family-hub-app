@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSegments } from 'expo-router';
 import { useTheme } from '@/theme/theme';
 import type { Person } from '@/core/people';
 import { displayName } from '@/core/people';
@@ -79,12 +80,16 @@ export function PersonRow({ person, right, onPress }: { person: Person; right?: 
   );
 }
 
-/** A page: background, top bar with a title and optional actions, and room for the phone's notch. */
+/**
+ * A page: background, top bar with a title and optional actions, and room for the phone's notch.
+ * Pages outside the tab menu also keep clear of the 3-button navigation bar; pages inside it already sit above the menu.
+ */
 export function Screen({ title, children, right, back }: { title: string; children: ReactNode; right?: ReactNode; back?: () => void }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const inTabs = useSegments()[0] === '(tabs)';
   return (
-    <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top }}>
+    <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top, paddingBottom: inTabs ? 0 : insets.bottom }}>
       <View style={styles.topbar}>
         {back ? <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} hitSlop={12}><Text style={{ color: t.text, fontSize: 26 }}>‹</Text></Pressable> : null}
         <Text accessibilityRole="header" style={[styles.pageTitle, { color: t.text }]} numberOfLines={1}>{title}</Text>

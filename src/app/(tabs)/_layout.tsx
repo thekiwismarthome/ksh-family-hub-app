@@ -32,7 +32,8 @@ function Bar({ state, navigateToTab }: BottomTabBarProps) {
             <View style={[styles.tile, { backgroundColor: on ? t.accent : t.surface2 }]}>
               <MaterialCommunityIcons name={tab.icon} size={24} color={on ? t.accentInk : t.muted} />
             </View>
-            <Text style={{ fontSize: 12, fontWeight: on ? '800' : '600', color: on ? t.text : t.muted }}>{tab.label}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.15}
+              style={{ fontSize: 12, fontWeight: on ? '800' : '600', color: on ? t.text : t.muted }}>{tab.label}</Text>
           </Pressable>
         );
       })}
@@ -50,6 +51,6 @@ export default function TabLayout() {
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', justifyContent: 'space-around', marginHorizontal: 10, marginTop: 6, paddingTop: 10, paddingBottom: 9, paddingHorizontal: 6, borderRadius: 28, borderWidth: StyleSheet.hairlineWidth },
-  item: { flex: 1, alignItems: 'center', gap: 5 },
+  item: { flex: 1, alignItems: 'center', gap: 5, paddingHorizontal: 2 },
   tile: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 });
