@@ -1,0 +1,22 @@
+diff --git a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidget.java b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidget.java
+index df7e6a6..175c1d2 100644
+--- a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidget.java
++++ b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidget.java
+@@ -210,6 +210,17 @@ public class RNWidget {
+     }
+ 
+     private void registerClickTask(int id, int clickableIndex, ClickableView clickableView, RemoteViews widgetView, Integer button, Rect padding) {
++        // "Open the app" goes straight from the home screen to the app. Sent as a broadcast (the default below) the tap
++        // never opened the app on Samsung One UI, because the receiver has to start the activity from the background.
++        if (clickableView != null && "OPEN_APP".equals(clickableView.getClickAction())) {
++            Intent launchIntent = appContext.getPackageManager().getLaunchIntentForPackage(appContext.getPackageName());
++            if (launchIntent != null) {
++                widgetView.setOnClickPendingIntent(button, PendingIntent.getActivity(
++                    appContext, 0, launchIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
++                return;
++            }
++        }
++
+         Intent intent = new Intent(appContext.getPackageName() + ".WIDGET_CLICK");
+         intent.setComponent(new ComponentName(appContext, RNWidgetUtil.getWidgetProviderClassName(appContext, widgetName)));
+         // PendingIntent matching ignores extras, so use stable data to distinguish each clickable

@@ -28,7 +28,7 @@ test('an empty day, a day with every chore done, and a long day', () => {
   assert.deepEqual(todaySummary(cal, chores, '2026-11-26'), { heading: 'Thu 26 Nov', summary: 'Nothing planned', rows: [], more: 0 });
   chores.chores.push(L.cleanChore({ name: 'Feed pets', points: 1 }, '2026-11-02'));
   L.complete(chores, chores.chores[0].id, '2026-11-26', { id: 'a', role: 'adult' }, '2026-11-26T08:00:00Z');
-  assert.equal(todaySummary(cal, chores, '2026-11-26').summary, 'chores all done');
+  assert.equal(todaySummary(cal, chores, '2026-11-26').summary, 'Chores all done');
   for (let i = 0; i < 7; i++) C.addEvent(cal, { title: `E${i}`, date: '2026-11-26', all_day: false, start_time: `1${i}:00` });
   const w = todaySummary(cal, chores, '2026-11-26', 5);
   assert.equal(w.rows.length, 5);

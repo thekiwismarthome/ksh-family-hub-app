@@ -21,6 +21,7 @@ export function todaySummary(cal: CalendarData, chores: ChoresData, today: Day, 
   const rows = all.map((r, i) => ({ r, i })).sort((a, b) => order(a.r).localeCompare(order(b.r)) || a.i - b.i).map(x => x.r);
   const events = rows.filter(r => r.kind === 'event').length;
   const todo = rows.filter(r => r.kind === 'chore' && !r.done).length;
-  const summary = !rows.length ? 'Nothing planned' : [events ? plural(events, 'event') : '', todo ? `${plural(todo, 'chore')} to do` : (rows.some(r => r.kind === 'chore') ? 'chores all done' : '')].filter(Boolean).join(' · ');
+  const counts = [events ? plural(events, 'event') : '', todo ? `${plural(todo, 'chore')} to do` : (rows.some(r => r.kind === 'chore') ? 'chores all done' : '')].filter(Boolean).join(' · ');
+  const summary = !rows.length ? 'Nothing planned' : counts.charAt(0).toUpperCase() + counts.slice(1);
   return { heading, summary, rows: rows.slice(0, max), more: Math.max(0, rows.length - max) };
 }

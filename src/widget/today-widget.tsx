@@ -20,7 +20,7 @@ function Today({ data, mode }: { data: WidgetData; mode: 'light' | 'dark' }) {
       <TextWidget text={data.summary} maxLines={1} truncate="END" style={{ fontSize: 12, color: c.muted, marginBottom: 6 }} />
       {data.rows.map((r, i) => (
         <FlexWidget key={i} style={{ flexDirection: 'row', width: 'match_parent', alignItems: 'center', paddingVertical: 2 }}>
-          <TextWidget text={r.time || '·'} style={{ fontSize: 12, color: c.muted, width: 44 }} />
+          <TextWidget text={r.time || ' '} style={{ fontSize: 12, color: c.muted, width: 44 }} />
           <TextWidget text={`${r.done ? '✓' : r.emoji} ${r.title}`} maxLines={1} truncate="END"
             style={{ fontSize: 14, color: r.done ? c.muted : c.text, fontWeight: r.done ? 'normal' : '600' }} />
         </FlexWidget>

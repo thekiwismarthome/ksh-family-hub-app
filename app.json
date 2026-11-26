@@ -57,6 +57,7 @@
               "name": "Today",
               "label": "Family Hub: today",
               "description": "Today's events and chores at a glance",
+              "previewImage": "./assets/images/widget-preview.png",
               "minWidth": "250dp",
               "minHeight": "110dp",
               "targetCellWidth": 4,

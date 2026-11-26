@@ -56,9 +56,9 @@ export function FinanceScreen() {
             </View>
             {isAdult ? (
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Button label="Add money" onPress={() => setTarget({ mode: 'in', personId: r.person.id })} style={{ flex: 1, paddingHorizontal: 8 }} />
-                <Button kind="quiet" label="Spent" onPress={() => setTarget({ mode: 'spend', personId: r.person.id })} style={{ flex: 1, paddingHorizontal: 8 }} />
-                <Button kind="quiet" label="Move" onPress={() => setTarget({ mode: 'move', personId: r.person.id })} style={{ flex: 1, paddingHorizontal: 8 }} />
+                <Button fit label="Add money" onPress={() => setTarget({ mode: 'in', personId: r.person.id })} style={{ flex: 1.4, paddingHorizontal: 8 }} />
+                <Button fit kind="quiet" label="Spent" onPress={() => setTarget({ mode: 'spend', personId: r.person.id })} style={{ flex: 1, paddingHorizontal: 8 }} />
+                <Button fit kind="quiet" label="Move" onPress={() => setTarget({ mode: 'move', personId: r.person.id })} style={{ flex: 1, paddingHorizontal: 8 }} />
               </View>
             ) : null}
           </Card>

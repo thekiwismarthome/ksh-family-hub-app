@@ -21,8 +21,9 @@ export function Body({ children, muted, style }: { children: ReactNode; muted?: 
   return <Text style={[styles.body, { color: muted ? t.muted : t.text }, style]}>{children}</Text>;
 }
 
-export function Button({ label, onPress, kind = 'primary', disabled, style }: {
-  label: string; onPress(): void; kind?: 'primary' | 'quiet' | 'danger'; disabled?: boolean; style?: StyleProp<ViewStyle>;
+/** `fit` keeps the words on one line, shrinking them if need be: for buttons that share a row. */
+export function Button({ label, onPress, kind = 'primary', disabled, style, fit }: {
+  label: string; onPress(): void; kind?: 'primary' | 'quiet' | 'danger'; disabled?: boolean; style?: StyleProp<ViewStyle>; fit?: boolean;
 }) {
   const t = useTheme();
   const bg = kind === 'primary' ? t.accent : 'transparent';
@@ -30,7 +31,7 @@ export function Button({ label, onPress, kind = 'primary', disabled, style }: {
   return (
     <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress}
       style={({ pressed }) => [styles.button, { backgroundColor: bg, borderColor: kind === 'primary' ? 'transparent' : t.border, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 }, style]}>
-      <Text style={[styles.buttonText, { color: fg }]}>{label}</Text>
+      <Text style={[styles.buttonText, { color: fg }]} {...(fit ? { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.7 } : null)}>{label}</Text>
     </Pressable>
   );
 }
@@ -104,7 +105,7 @@ const styles = StyleSheet.create({
   card: { borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, padding: 16 },
   title: { fontSize: 20, fontWeight: '800' },
   body: { fontSize: 15, lineHeight: 21 },
-  button: { borderRadius: 999, borderWidth: 1, paddingVertical: 12, paddingHorizontal: 22, alignItems: 'center' },
+  button: { borderRadius: 999, borderWidth: 1, paddingVertical: 12, paddingHorizontal: 22, alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontSize: 15, fontWeight: '800' },
   chip: { borderRadius: 999, borderWidth: 1, paddingVertical: 8, paddingHorizontal: 14 },
   label: { fontSize: 12, fontWeight: '700', letterSpacing: 0.4, textTransform: 'uppercase' },
