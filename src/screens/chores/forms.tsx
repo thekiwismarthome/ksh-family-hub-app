@@ -60,15 +60,15 @@ export function ChoreForm({ chore, onClose }: { chore: L.Chore | null | undefine
     setF({
       name: chore?.name ?? '', emoji: chore?.emoji ?? '✅', points: chore?.points ?? 1, assignees: chore?.assignees ?? [],
       days: rec.type === 'weekly' ? rec.days : [], onceDate: rec.type === 'once' ? rec.date : today,
-      every: rec.type === 'custom' ? rec.every : 2, unit: rec.type === 'custom' ? rec.unit : 'week',
+      any: !!rec.any, every: rec.type === 'custom' ? rec.every : 2, unit: rec.type === 'custom' ? rec.unit : 'week',
       due: chore?.due_time ?? '', remind: chore?.remind ?? true, approval: chore?.requires_approval ?? true, active: chore?.active ?? true,
     });
   }, [chore, today]);
   if (!visible) return null;
 
   const save = async () => {
-    const recurrence = repeat === 'daily' ? { type: 'daily' } : repeat === 'weekly' ? { type: 'weekly', days: f.days } : repeat === 'once' ? { type: 'once', date: f.onceDate }
-      : { type: 'custom', every: f.every, unit: f.unit, start: today, days: f.unit === 'week' ? (f.days.length ? f.days : undefined) : undefined };
+    const recurrence = repeat === 'daily' ? { type: 'daily' } : repeat === 'weekly' ? { type: 'weekly', days: f.days, any: f.any } : repeat === 'once' ? { type: 'once', date: f.onceDate }
+      : { type: 'custom', every: f.every, unit: f.unit, start: today, days: f.unit === 'week' ? (f.days.length ? f.days : undefined) : undefined, any: f.unit === 'week' && f.any };
     const raw = { name: f.name, emoji: f.emoji, points: f.points, assignees: f.assignees, recurrence, due_time: f.due || null, remind: f.remind, requires_approval: f.approval, active: f.active };
     const res = await act(d => {
       if (chore) { const old = d.chores.find(c => c.id === chore.id); if (!old) throw new L.ChoreError('That chore no longer exists', 'not_found'); Object.assign(old, L.cleanChore(raw, today, old)); }
@@ -95,7 +95,11 @@ export function ChoreForm({ chore, onClose }: { chore: L.Chore | null | undefine
         {(repeat === 'weekly' || (repeat === 'custom' && f.unit === 'week')) ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {DAYS.map((d, i) => <Chip key={d} label={d} on={(f.days ?? []).includes(i)} onPress={() => set({ days: (f.days ?? []).includes(i) ? f.days.filter((x: number) => x !== i) : [...(f.days ?? []), i].sort() })} />)}
+            <Chip label="Weekend job" on={!!f.any && String(f.days) === '5,6'} onPress={() => set({ days: [5, 6], any: true })} />
           </View>
+        ) : null}
+        {(repeat === 'weekly' || (repeat === 'custom' && f.unit === 'week')) && (f.days ?? []).length > 1 ? (
+          <Toggle label="Once is enough, on any of these days" value={!!f.any} onChange={any => set({ any })} />
         ) : null}
         {repeat === 'once' ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

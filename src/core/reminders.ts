@@ -4,7 +4,7 @@
 // whenever the calendar or the chores change, and compared with what is already scheduled so that nothing is sent twice.
 import { addDays, localToday, parts, weekday, type Day } from './dates.ts';
 import { occursOn as eventOccursOn, reminderTime, type CalendarData } from './calendar-logic.ts';
-import { occursOn as choreOccursOn, type ChoresData } from './chores-logic.ts';
+import { jobKey, occursOn as choreOccursOn, type ChoresData } from './chores-logic.ts';
 import { MONTHS, WEEKDAYS } from './calendar-view.ts';
 
 /** `people` are the family members this phone should remind about; empty means everyone. */
@@ -72,7 +72,7 @@ export function planReminders(cal: CalendarData, chores: ChoresData, prefs: Remi
       const day = addDays(today, ahead);
       if (!choreOccursOn(chore, day)) continue;
       const key = `${chore.id}:${day}`;
-      const inst = chores.instances[key];
+      const inst = chores.instances[jobKey(chore, day)];
       if (chores.reminded[key] || (inst && (inst.status === 'done' || inst.status === 'approved'))) continue;
       const [h, m] = chore.due_time.split(':').map(Number);
       const p = parts(day);

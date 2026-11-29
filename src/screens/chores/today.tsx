@@ -39,7 +39,7 @@ export function TodayTab({ filter }: { filter: string | null }) {
           <Text style={{ color: t.text, fontSize: 16, fontWeight: '700', textDecorationLine: kind === 'done' ? 'line-through' : 'none', opacity: kind === 'done' ? 0.6 : 1 }}>{chore.emoji} {chore.name}</Text>
           <Text style={{ color: t.muted, fontSize: 12 }}>
             {[chore.points ? `${chore.points} pt${chore.points === 1 ? '' : 's'}` : null, chore.due_time ? `by ${chore.due_time}` : null,
-              kind === 'overdue' ? dayLabel(item.date, today) : null, item.status === 'rejected' ? `Sent back${item.note ? `: ${item.note}` : ''}` : null,
+              kind === 'overdue' ? dayLabel(item.date, today) : kind === 'todo' && item.until && item.until > item.date ? `any day up to ${dayLabel(item.until, today)}` : null, item.status === 'rejected' ? `Sent back${item.note ? `: ${item.note}` : ''}` : null,
               kind === 'waiting' && doneBy ? `${displayName(doneBy)} says it is done` : null].filter(Boolean).join(' · ')}
           </Text>
         </Pressable>

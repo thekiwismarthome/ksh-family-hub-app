@@ -19,8 +19,8 @@ export class ChoreError extends Error {
 }
 
 export type Actor = { id: string; role: string };
-export type Recurrence = { type: 'daily' } | { type: 'weekly'; days: number[] } | { type: 'once'; date: Day }
-  | { type: 'custom'; every: number; unit: 'day' | 'week' | 'month'; start: Day; days?: number[] };
+export type Recurrence = { type: 'daily' } | { type: 'weekly'; days: number[]; any?: boolean } | { type: 'once'; date: Day }
+  | { type: 'custom'; every: number; unit: 'day' | 'week' | 'month'; start: Day; days?: number[]; any?: boolean };
 export type Chore = {
   id: string; name: string; emoji: string; points: number; assignees: string[]; start: Day; recurrence: Recurrence;
   due_time: string | null; remind: boolean; requires_approval: boolean; notes: string; active: boolean;
@@ -33,7 +33,7 @@ export type Reward = { id: string; name: string; emoji: string; cost: number; ac
 export type Redemption = { id: string; reward_id: string; name: string; emoji: string; cost: number; person_id: string; status: string; at: string; decided_by?: string; decided_at?: string };
 export type PocketRule = { enabled: boolean; period: 'week' | 'month'; points: number; amount: number; account: 'cash' | 'bank'; since: Day | null; settled: Day | null };
 export type PocketHistory = { person_id: string; start: Day; end: Day; earned: number; target: number; amount: number; paid: boolean; account: string };
-export type Item = { chore_id: string; date: Day; status: string; done_by: string | null; approved_by: string | null; points: number; note: string | null };
+export type Item = { until?: Day; chore_id: string; date: Day; status: string; done_by: string | null; approved_by: string | null; points: number; note: string | null };
 export type Run = { steps: string[]; completed_at: string | null };
 
 export type ChoresData = {
@@ -101,18 +101,30 @@ export function occursOn(chore: Chore, day: Day): boolean {
   return false;
 }
 
+/** The first and last day of the job due on `day`. Normally just that day; a weekly chore marked `any` ("a weekend job")
+ *  is one job per week, done on any one of its days. The first day names it: its record is kept under that day. */
+export function jobWindow(chore: Chore, day: Day): [Day, Day] {
+  const rec: any = chore.recurrence ?? {};
+  if (!rec.any) return [day, day];
+  const probe = { ...chore, active: true };            // a chore switched off still has to find the records it already has
+  const first = monday(day);
+  const days = Array.from({ length: 7 }, (_, n) => addDays(first, n)).filter(d => occursOn(probe, d));
+  return days.includes(day) ? [days[0], days[days.length - 1]] : [day, day];
+}
+
 export function cleanRecurrence(rec: Raw | null | undefined, defaultStart?: Day | null): Recurrence {
   rec = rec || {};
   const kind = rec.type ?? 'daily';
   if (kind === 'daily') return { type: 'daily' };
   const days = sortedNums(rec.days ?? [], 0, 6);
-  if (kind === 'weekly') return { type: 'weekly', days };
+  const onceAWeek = rec.any && days.length > 1 ? { any: true } : {};
+  if (kind === 'weekly') return { type: 'weekly', days, ...onceAWeek };
   if (kind === 'once') return { type: 'once', date: parseDate(rec.date) };
   if (kind === 'custom') {
     const unit = rec.unit ?? 'day';
     if (!['day', 'week', 'month'].includes(unit)) throw new ChoreError('Repeat must be days, weeks or months');
     const out: any = { type: 'custom', every: Math.max(1, Math.min(toInt(rec.every ?? 1), 365)), unit, start: parseDate(rec.start || defaultStart) };
-    if (unit === 'week') out.days = days;
+    if (unit === 'week') Object.assign(out, { days }, onceAWeek);
     return out;
   }
   throw new ChoreError('Repeat must be daily, weekly or custom');
@@ -157,6 +169,13 @@ export const history = (data: ChoresData, limit = 40): LedgerEntry[] => data.led
 
 // ---- chores ----------------------------------------------------------------------------------------------------------
 const keyOf = (choreId: string, day: Day) => `${choreId}:${day}`;
+/** The key of the record for the job due on `day` (shared by all the days of a weekend job). */
+export const jobKey = (chore: Chore, day: Day): string => keyOf(chore.id, jobWindow(chore, day)[0]);
+/** The same, from an id. A chore that has since been deleted keeps its plain key. */
+function jobKeyFor(data: ChoresData, choreId: string, day: Day): string {
+  const chore = data.chores.find(c => c.id === choreId);
+  return chore ? jobKey(chore, day) : keyOf(choreId, day);
+}
 
 export function canDo(chore: Chore, actor: Actor): boolean {
   if (actor.role === ROLE_ADULT) return true;
@@ -167,13 +186,14 @@ export function canDo(chore: Chore, actor: Actor): boolean {
 
 function itemOf(chore: Chore, day: Day, inst?: Instance): Item {
   return {
+    ...((chore.recurrence as any)?.any ? { until: jobWindow(chore, day)[1] } : {}),
     chore_id: chore.id, date: day, status: inst ? inst.status : 'open', done_by: inst?.done_by ?? null,
     approved_by: inst?.approved_by ?? null, points: inst?.points ?? 0, note: inst?.note ?? null,
   };
 }
 
 export const dayItems = (data: ChoresData, day: Day): Item[] =>
-  data.chores.filter(c => occursOn(c, day)).map(c => itemOf(c, day, data.instances[keyOf(c.id, day)]));
+  data.chores.filter(c => occursOn(c, day)).map(c => itemOf(c, day, data.instances[jobKey(c, day)]));
 
 /** Chores due on an earlier day that are still not done. */
 export function overdueItems(data: ChoresData, today: Day, lookback = 7): Item[] {
@@ -182,7 +202,9 @@ export function overdueItems(data: ChoresData, today: Day, lookback = 7): Item[]
     const day = addDays(today, -back);
     for (const chore of data.chores) {
       if (!occursOn(chore, day)) continue;
-      const item = itemOf(chore, day, data.instances[keyOf(chore.id, day)]);
+      const last = jobWindow(chore, day)[1];
+      if (day !== last || last >= today) continue;       // a weekend job is late once, and only after its last day
+      const item = itemOf(chore, day, data.instances[jobKey(chore, day)]);
       if (item.status === 'open' || item.status === 'rejected') out.push(item);
     }
   }
@@ -216,7 +238,7 @@ export function complete(data: ChoresData, choreId: string, day: Day, actor: Act
   const chore = getChore(data, choreId);
   if (!occursOn(chore, day)) throw new ChoreError('That chore is not due on this day');
   if (!canDo(chore, actor)) throw new ChoreError('That chore is not assigned to you', 'unauthorized');
-  const key = keyOf(choreId, day);
+  const key = jobKey(chore, day);
   const existing = data.instances[key];
   if (existing && (existing.status === 'done' || existing.status === 'approved')) throw new ChoreError('Already done', 'conflict');
   data.gens[key] = (data.gens[key] ?? 0) + 1;
@@ -241,7 +263,7 @@ function pay(data: ChoresData, key: string, chore: Chore, inst: Instance, person
 export function approve(data: ChoresData, choreId: string, day: Day, actor: Actor, now: string): { status: string; awarded: boolean } {
   if (actor.role !== ROLE_ADULT) throw new ChoreError('Only an adult can approve', 'unauthorized');
   const chore = getChore(data, choreId);
-  const key = keyOf(choreId, day);
+  const key = jobKey(chore, day);
   const inst = data.instances[key];
   if (!inst || inst.status !== 'done') throw new ChoreError('Nothing to approve', 'conflict');
   if (inst.done_by === actor.id) throw new ChoreError('Someone else has to approve your chore', 'unauthorized');
@@ -251,7 +273,7 @@ export function approve(data: ChoresData, choreId: string, day: Day, actor: Acto
 
 export function reject(data: ChoresData, choreId: string, day: Day, actor: Actor, note = ''): { status: string } {
   if (actor.role !== ROLE_ADULT) throw new ChoreError('Only an adult can send a chore back', 'unauthorized');
-  const key = keyOf(choreId, day);
+  const key = jobKeyFor(data, choreId, day);
   const inst = data.instances[key];
   if (!inst || inst.status !== 'done') throw new ChoreError('Nothing to send back', 'conflict');
   data.instances[key] = { status: 'rejected', note: cut(String(note), 120), gen: inst.gen ?? 0, points: 0 };
@@ -260,7 +282,7 @@ export function reject(data: ChoresData, choreId: string, day: Day, actor: Actor
 
 /** Undo a completion: the person who did it can take back one that is waiting; an adult can undo an approved one. */
 export function reopen(data: ChoresData, choreId: string, day: Day, actor: Actor, now: string): { status: string } {
-  const key = keyOf(choreId, day);
+  const key = jobKeyFor(data, choreId, day);
   const inst = data.instances[key];
   if (!inst || (inst.status !== 'done' && inst.status !== 'approved')) throw new ChoreError('Nothing to undo', 'conflict');
   if (inst.status === 'done') {
@@ -510,8 +532,8 @@ export function dueReminders(data: ChoresData, now: Date, windowMinutes = 15): C
   const today = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
   for (const chore of data.chores) {
     if (!chore.remind || !chore.due_time || !occursOn(chore, today)) continue;
-    const key = keyOf(chore.id, today);
-    const inst = data.instances[key];
+    const key = keyOf(chore.id, today);               // reminded: each day of a weekend job, until it is done
+    const inst = data.instances[jobKey(chore, today)];
     if (data.reminded[key] || (inst && (inst.status === 'done' || inst.status === 'approved'))) continue;
     const [h, m] = chore.due_time.split(':').map(Number);
     const due = new Date(now); due.setHours(h, m, 0, 0);

@@ -232,6 +232,26 @@ add(op="pending")
 add(op="balances")
 
 ops = [o for o in ops if o]
+# --- a weekend job: one job over two days ------------------------------------------------------------------------------
+add(op="add_chore", today="2027-04-01", raw={"name": "Mow the lawn", "points": 6, "recurrence": {"type": "weekly", "days": [6, 5], "any": True}, "due_time": "12:00", "remind": True})
+add(op="add_chore", today="2027-04-01", raw={"name": "One day only", "points": 1, "recurrence": {"type": "weekly", "days": [5], "any": True}})
+add(op="day_items", day="2027-04-03")
+add(op="day_items", day="2027-04-04")
+add(op="overdue", today="2027-04-04")
+add(op="overdue", today="2027-04-05")
+add(op="complete", chore="Mow the lawn", day="2027-04-04", actor="kid", now="2027-04-04T09:00:00+00:00")
+add(op="complete", chore="Mow the lawn", day="2027-04-03", actor="kid")                 # already done for the weekend
+add(op="day_items", day="2027-04-03")
+add(op="pending")
+add(op="reject", chore="Mow the lawn", day="2027-04-04", actor="adult", note="Again")
+add(op="complete", chore="Mow the lawn", day="2027-04-03", actor="kid", now="2027-04-04T10:00:00+00:00")
+add(op="approve", chore="Mow the lawn", day="2027-04-04", actor="adult", now="2027-04-04T11:00:00+00:00")
+add(op="balances")
+add(op="overdue", today="2027-04-05")
+add(op="day_items", day="2027-04-10")
+add(op="reopen", chore="Mow the lawn", day="2027-04-04", actor="adult", now="2027-04-05T09:00:00+00:00")
+add(op="range", start="2027-04-02", end="2027-04-12")
+
 data = logic.empty_data()
 steps = []
 for op in ops:
