@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PinPad } from '@/components/pin-pad';
-import { Avatar, Button, Sheet } from '@/components/ui';
+import { Avatar, Button, column, Sheet } from '@/components/ui';
 import * as L from '@/core/chores-logic';
 import { choreIsFor, dayView, routineCards, type RoutineCard } from '@/core/chores-view';
 import { displayName, type Person } from '@/core/people';
@@ -43,7 +43,7 @@ export function KidsView({ child, style, onExit, locked }: { child: Person; styl
 
   if (!pinOk) {
     return (
-      <View style={{ flex: 1, backgroundColor: k.bg, alignItems: 'center', justifyContent: 'center', gap: 16, paddingTop: insets.top }}>
+      <ScrollView style={{ flex: 1, backgroundColor: k.bg }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 16, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12 }}>
         <Avatar person={child} size={96} />
         <Text style={{ color: k.text, fontSize: 28, fontWeight: '900' }}>Hi {displayName(child)}!</Text>
         <Text style={{ color: k.muted, fontSize: 16 }}>Type your secret number</Text>
@@ -51,7 +51,7 @@ export function KidsView({ child, style, onExit, locked }: { child: Person; styl
           <PinPad big error={pinError} onSubmit={async pin => { try { if (await repo.checkPin(child.id, pin)) setPinOk(true); else setPinError('Try again'); } catch { setPinError('Wait a minute'); } }} />
         </ThemeScope>
         {!locked ? <Button kind="quiet" label="Back" onPress={onExit} /> : null}
-      </View>
+      </ScrollView>
     );
   }
 
@@ -65,8 +65,8 @@ export function KidsView({ child, style, onExit, locked }: { child: Person; styl
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: k.bg, paddingTop: insets.top, paddingBottom: insets.bottom }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 }}>
+    <View style={{ flex: 1, backgroundColor: k.bg, paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }}>
+      <View style={[column, { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 }]}>
         <Avatar person={child} size={64} />
         <View style={{ flex: 1 }}>
           <Text style={{ color: k.text, fontSize: 28, fontWeight: '900' }} numberOfLines={1}>{displayName(child)}</Text>
@@ -81,7 +81,7 @@ export function KidsView({ child, style, onExit, locked }: { child: Person; styl
         </Pressable>
       </View>
 
-      <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16 }}>
+      <View accessibilityRole="tablist" style={[column, { flexDirection: 'row', gap: 8, paddingHorizontal: 16 }]}>
         {([['chores', '✅ Chores'], ['routines', '🌞 Routines'], ['points', '🎁 Points']] as const).map(([id, label]) => (
           <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: tab === id }} onPress={() => setTab(id)}
             style={{ flex: 1, paddingVertical: 14, borderRadius: 20, alignItems: 'center', backgroundColor: tab === id ? k.accent : k.card }}>
@@ -90,7 +90,7 @@ export function KidsView({ child, style, onExit, locked }: { child: Person; styl
         ))}
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 12, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+      <ScrollView contentContainerStyle={[column, { padding: 16, gap: 12, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }]}>
         {tab === 'chores' ? (
           <>
             {todo.map(r => tile(`${r.chore.id}:${r.item.date}`, r.chore.emoji, r.chore.name, r.chore.points ? `⭐ ${r.chore.points}` : 'Tap when done', 'todo', () => complete(r.chore.id, r.item.date)))}
@@ -166,9 +166,11 @@ export function KidsView({ child, style, onExit, locked }: { child: Person; styl
 /** One step at a time, as big as possible. */
 function RunOverlay({ k, card, onClose, onStep }: { k: (typeof KIDS_STYLES)[KidsStyle]; card: RoutineCard; onClose(): void; onStep(stepId: string, done: boolean): void }) {
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const big = Math.min(140, height * 0.18);
   const next = card.steps.find(s => !card.doneIds.includes(s.id));
   return (
-    <View style={{ position: 'absolute', inset: 0, backgroundColor: k.bg, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16, padding: 20, alignItems: 'center', gap: 16 } as never}>
+    <View style={{ position: 'absolute', inset: 0, backgroundColor: k.bg, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16, padding: 20, paddingHorizontal: Math.max(20, (width - 840) / 2), alignItems: 'center', gap: 16 } as never}>
       <View style={{ flexDirection: 'row', alignSelf: 'stretch', alignItems: 'center' }}>
         <Text style={{ flex: 1, color: k.text, fontSize: 24, fontWeight: '900' }}>{card.routine.emoji} {card.routine.name}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={10} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: k.card, alignItems: 'center', justifyContent: 'center' }}>
@@ -181,7 +183,7 @@ function RunOverlay({ k, card, onClose, onStep }: { k: (typeof KIDS_STYLES)[Kids
       {next ? (
         <>
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-            <Text style={{ fontSize: 140 }}>{next.emoji || '⭐'}</Text>
+            <Text style={{ fontSize: big }}>{next.emoji || '⭐'}</Text>
             <Text style={{ color: k.text, fontSize: 34, fontWeight: '900', textAlign: 'center' }}>{next.text}</Text>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel={`Done: ${next.text}`} onPress={() => onStep(next.id, true)}
@@ -192,7 +194,7 @@ function RunOverlay({ k, card, onClose, onStep }: { k: (typeof KIDS_STYLES)[Kids
       ) : (
         <>
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-            <Text style={{ fontSize: 140 }}>🎉</Text>
+            <Text style={{ fontSize: big }}>🎉</Text>
             <Text style={{ color: k.accent, fontSize: 36, fontWeight: '900', textAlign: 'center' }}>All done!</Text>
             <Text style={{ color: k.muted, fontSize: 18, fontWeight: '700' }}>⭐ {card.routine.points} points</Text>
           </View>

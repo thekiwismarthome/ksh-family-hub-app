@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { Body, Button, Card, Chip, Screen, Title, Toggle } from '@/components/ui';
+import { UpdateCard } from '@/components/update-card';
 import { requestPinWidget } from 'react-native-android-widget';
 import { WIDGET_NAME } from '@/widget/task-handler';
 import { askPermission, permission, sendTest, type Permission } from '@/data/reminder-scheduler';
@@ -10,7 +11,6 @@ import { PALETTES } from '@/theme/palettes.generated';
 import { useTheme } from '@/theme/theme';
 import type { Mode } from '@/core/settings';
 import { REGIONS } from '@/core/shopping-logic';
-import Constants from 'expo-constants';
 
 const MODES: { id: Mode; label: string }[] = [{ id: 'system', label: 'Like my phone' }, { id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }];
 
@@ -73,7 +73,7 @@ export default function Settings() {
               <Body muted>Who is this phone for? Only things for them (and things for everyone) will remind you.</Body>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 <Chip label="Everyone" on={!reminders.people.length} onPress={() => void setReminders({ ...reminders, people: [] })} />
-                {people.map(p => <Chip key={p.id} label={`${p.emoji} ${p.name}`} on={reminders.people.includes(p.id)} onPress={() => void toggleWho(p.id)} />)}
+                {people.map(p => <Chip key={p.id} label={p.name} person={p} on={reminders.people.includes(p.id)} onPress={() => void toggleWho(p.id)} />)}
               </View>
             </>) : null}
           {reminders.on && allowed === 'granted' ? <Button label="Send a test reminder" kind="quiet" onPress={() => void sendTest()} /> : null}
@@ -96,9 +96,10 @@ export default function Settings() {
             {REGIONS.map(r => <Chip key={r} label={r} on={settings.region === r} onPress={() => setRegion(r)} />)}
           </View>
         </Card>
+        <UpdateCard always />
         <Card style={{ gap: 4 }}>
           <Title>About</Title>
-          <Body muted>KSH Family Hub app {Constants.expoConfig?.version}. Your family's data stays on this phone.</Body>
+          <Body muted>KSH Family Hub. Your family's data stays on this phone.</Body>
         </Card>
       </ScrollView>
     </Screen>

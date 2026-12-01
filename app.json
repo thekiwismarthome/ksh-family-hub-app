@@ -2,23 +2,24 @@
   "expo": {
     "name": "KSH Family Hub",
     "slug": "ksh-family-hub-app",
-    "version": "0.1.0",
-    "orientation": "portrait",
+    "version": "0.7.1",
+    "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "kshfamilyhub",
     "userInterfaceStyle": "automatic",
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#101215",
+        "backgroundColor": "#101928",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "nz.kiwismarthome.familyhub",
-      "versionCode": 1,
+      "versionCode": 8,
       "permissions": [
-        "android.permission.USE_EXACT_ALARM"
+        "android.permission.USE_EXACT_ALARM",
+        "android.permission.REQUEST_INSTALL_PACKAGES"
       ]
     },
     "plugins": [
@@ -26,14 +27,21 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#101215",
+          "backgroundColor": "#101928",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 180
         }
       ],
       "expo-sqlite",
       "expo-localization",
       "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "microphonePermission": false,
+          "cameraPermission": "Take a picture of someone in the family for their profile."
+        }
+      ],
       [
         "expo-build-properties",
         {
@@ -68,7 +76,8 @@
           ]
         }
       ],
-      "./plugins/with-release-signing"
+      "./plugins/with-release-signing",
+      "./plugins/with-clean-paths"
     ],
     "experiments": {
       "typedRoutes": true,

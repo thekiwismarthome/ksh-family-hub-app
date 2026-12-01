@@ -8,6 +8,7 @@ import { useApp } from '@/data/app-context';
 import { useTheme } from '@/theme/theme';
 import { AdjustForm, PocketForm, RewardForm } from './forms';
 import { money, useActions } from './actions';
+import { StandardRewards } from './templates';
 
 export function PointsTab() {
   const t = useTheme();
@@ -16,6 +17,7 @@ export function PointsTab() {
   const [reward, setReward] = useState<L.Reward | null | undefined>(undefined);
   const [adjust, setAdjust] = useState<string | null>(null);
   const [pocket, setPocket] = useState<string | null>(null);
+  const [standard, setStandard] = useState(false);
   const isAdult = person?.role === 'adult';
   const stands = standings(d, people);
   const waiting = waitingForAdult(d);
@@ -87,7 +89,12 @@ export function PointsTab() {
           );
         })}
         {!d.rewards.length ? <Body muted>{isAdult ? 'Add things points can be spent on, like screen time or ice cream.' : 'A grown-up has not added any rewards yet.'}</Body> : null}
-        {isAdult ? <Button kind="quiet" label="Add a reward" onPress={() => setReward(null)} /> : null}
+        {isAdult ? (
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button kind="quiet" label="Add a reward" onPress={() => setReward(null)} style={{ flex: 1, paddingHorizontal: 8 }} />
+            <Button kind="quiet" label="Standard rewards" onPress={() => setStandard(true)} style={{ flex: 1, paddingHorizontal: 8 }} />
+          </View>
+        ) : null}
         {d.redemptions.filter(r => r.status === 'requested' && r.person_id === person?.id).map(r => (
           <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Text style={{ flex: 1, color: t.muted }}>Waiting: {r.emoji} {r.name}</Text>
@@ -133,6 +140,7 @@ export function PointsTab() {
       <RewardForm reward={reward} onClose={() => setReward(undefined)} />
       <AdjustForm personId={adjust} onClose={() => setAdjust(null)} />
       <PocketForm personId={pocket} onClose={() => setPocket(null)} />
+      <StandardRewards visible={standard} onClose={() => setStandard(false)} />
     </View>
   );
 }

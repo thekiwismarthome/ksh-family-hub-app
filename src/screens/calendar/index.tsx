@@ -11,13 +11,16 @@ import { useApp } from '@/data/app-context';
 import { useTheme } from '@/theme/theme';
 import { useCalendarActions } from './actions';
 import { EventDetail, EventForm } from './forms';
+import { HaCalendarsCard, HaDetail, haKey } from './other';
+import { HA_COLOUR, type HaEvent } from '@/core/ha-calendar';
 
 type View_ = 'month' | 'agenda';
 
 export function CalendarScreen() {
   const t = useTheme();
   const router = useRouter();
-  const { calendarData, choresData, people, person, today } = useApp();
+  const { calendarData, choresData, people, person, today, haEvents } = useApp();
+  const [other, setOther] = useState<HaEvent | null>(null);
   const { isAdult, setShowChores } = useCalendarActions();
   const [view, setView] = useState<View_>('month');
   const [selected, setSelected] = useState(today);
@@ -28,9 +31,9 @@ export function CalendarScreen() {
   const me = person ? { id: person.id, role: person.role } : null;
 
   const weeks = useMemo(() => monthGrid(month), [month]);
-  const marks = useMemo(() => monthMarks(calendarData, choresData, weeks, me), [calendarData, choresData, weeks, person?.id, person?.role]);
-  const entries = useMemo(() => dayEntries(calendarData, choresData, selected, me), [calendarData, choresData, selected, person?.id, person?.role]);
-  const upcoming = useMemo(() => agenda(calendarData, today, 60, me), [calendarData, today, person?.id, person?.role]);
+  const marks = useMemo(() => monthMarks(calendarData, choresData, weeks, me, haEvents), [calendarData, choresData, weeks, haEvents, person?.id, person?.role]);
+  const entries = useMemo(() => dayEntries(calendarData, choresData, selected, me, haEvents), [calendarData, choresData, selected, haEvents, person?.id, person?.role]);
+  const upcoming = useMemo(() => agenda(calendarData, today, 60, me, haEvents), [calendarData, today, haEvents, person?.id, person?.role]);
   const inMonth = (d: string) => d.slice(0, 7) === month.slice(0, 7);
   const go = (n: number) => setMonth(m => addMonths(m, n));
   const jumpToday = () => { setMonth(firstOfMonth(today)); setSelected(today); };
@@ -52,6 +55,18 @@ export function CalendarScreen() {
             <Text style={{ color: t.muted, fontSize: 12 }}>Chore{e.chore.due_time ? ` · by ${e.chore.due_time}` : ''}{done ? ' · done' : ''}</Text>
           </View>
         </View>
+      );
+    }
+    if (e.kind === 'ha') {
+      const h = e.ha;
+      return (
+        <Pressable key={haKey(h)} onPress={() => setOther(h)} accessibilityRole="button" accessibilityLabel={`Open ${h.title}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}>
+          <View style={{ width: 5, alignSelf: 'stretch', borderRadius: 3, backgroundColor: HA_COLOUR }} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: t.text, fontSize: 16, fontWeight: '700' }}>🗓️ {h.title}</Text>
+            <Text style={{ color: t.muted, fontSize: 12 }}>{[showDay ? dayLabel(h.date, today) : null, timeText(h), h.name].filter(Boolean).join(' · ')}</Text>
+          </View>
+        </Pressable>
       );
     }
     const o = e.occ;
@@ -136,7 +151,9 @@ export function CalendarScreen() {
             <Toggle label="Show chores on the calendar" hint="Chores due each day appear under the events" value={calendarData.settings.show_chores} onChange={setShowChores} />
           </Card>
         ) : null}
+        <HaCalendarsCard />
       </ScrollView>
+      <HaDetail event={other} onClose={() => setOther(null)} />
       <EventForm event={form} day={selected} onClose={() => setForm(undefined)} />
       <EventDetail occ={detail} onClose={() => setDetail(null)} />
       <WhoSheet visible={who} onClose={() => setWho(false)} />

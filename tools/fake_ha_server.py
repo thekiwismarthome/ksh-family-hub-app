@@ -56,6 +56,7 @@ TOKEN = args.token
 ROLES = ("adult", "child", "guest")
 COLOURS = ["#4fd1a1", "#f59a4d", "#6f80f2", "#e8639f", "#3db6cc", "#e2ac3f", "#cf6fb6", "#e46d5e"]
 EVENTS: list[str] = []        # what the hub would have announced, for the tests to read
+STATES: list[dict] = []       # Home Assistant's own entity states (only what a test puts there)
 
 
 class FakeStore:
@@ -160,6 +161,8 @@ async def test_command(msg):
         S["people"]._people.append({"id": msg["ref"], "name": msg["name"], "emoji": "🙂", "color": COLOURS[0], "role": msg.get("role", "adult"), "user_id": msg.get("user_id"),
                                     "preferred_name": "", "photo": None, "pin_salt": None, "pin_hash": None, "notify": None, "created_at": _now()})
         await S["people"].save()
+    elif op == "add_state":
+        STATES.append({"entity_id": msg["entity_id"], "state": "home", "attributes": msg["attributes"]})
     elif op == "add_list":
         lst = shop_models.ShoppingList(id=msg["ref"], name=msg["name"], icon=msg.get("icon", "mdi:cart"), owner_id=msg.get("owner_id"), active=not S["shopping"]._lists)
         S["shopping"]._lists[lst.id] = lst
@@ -191,6 +194,7 @@ async def test_command(msg):
         S["recipes"]._recipes.clear()
         S["recipes"]._meal_plans.clear()
         EVENTS.clear()
+        STATES.clear()
     else:
         raise ValueError(f"unknown test op {op}")
     await announce()
@@ -210,6 +214,18 @@ async def handler(ws):
         try:
             if kind == "ping":
                 await ws.send(json.dumps({"id": id_, "type": "pong"}))
+            elif kind == "ksh_family_hub/households/list":
+                await ws.send(ok(id_, {"households": [{"id": "h1", "name": "The Test Family"}]}))
+            elif kind == "get_config":
+                await ws.send(ok(id_, {"latitude": -36.8}))
+            elif kind == "call_service" and msg.get("service") == "get_events":
+                day = msg["service_data"]["start_date_time"][:10]
+                import datetime as _dt
+                later = (_dt.date.fromisoformat(day) + _dt.timedelta(days=70)).isoformat()
+                after = (_dt.date.fromisoformat(day) + _dt.timedelta(days=71)).isoformat()
+                await ws.send(ok(id_, {"response": {e: {"events": [{"start": later, "end": after, "summary": "Public holiday"}]} for e in msg["target"]["entity_id"]}}))
+            elif kind == "get_states":
+                await ws.send(ok(id_, STATES))
             elif kind == "ksh_sync/info":
                 await ws.send(ok(id_, {**BACKEND.info(), "version": "fake", "now": _now()}))
             elif kind == "ksh_sync/digests":

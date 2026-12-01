@@ -48,7 +48,7 @@ test('a day shows its events in time order, then the chores due, and guests only
   chores.chores.push(L.cleanChore({ name: 'Make bed', assignees: ['k'], due_time: '07:30' }, '2026-11-01'));
   chores.chores.push(L.cleanChore({ name: 'Bins', assignees: ['a'] }, '2026-11-01'));
 
-  const names = (es: V.Entry[]) => es.map(e => (e.kind === 'event' ? e.occ.title : `chore:${e.chore.name}`));
+  const names = (es: V.Entry[]) => es.map(e => (e.kind === 'event' ? e.occ.title : e.kind === 'ha' ? e.ha.title : `chore:${e.chore.name}`));
   assert.deepEqual(names(V.dayEntries(cal, chores, '2026-11-26', adult)), ['Birthday', 'Gran visit', 'Dentist', 'chore:Make bed', 'chore:Bins'], 'chores with a due time come first');
   assert.deepEqual(names(V.dayEntries(cal, chores, '2026-11-26', kid)), ['Birthday', 'Gran visit', 'Dentist', 'chore:Make bed'], 'a child sees their own chores');
   assert.deepEqual(names(V.dayEntries(cal, chores, '2026-11-26', guest)), ['Gran visit']);

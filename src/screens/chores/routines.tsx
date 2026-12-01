@@ -8,6 +8,7 @@ import { useApp } from '@/data/app-context';
 import { useTheme } from '@/theme/theme';
 import { RoutineForm } from './forms';
 import { useActions } from './actions';
+import { AddRoutine } from './templates';
 
 export function RoutineCardView({ card, onOpen }: { card: RoutineCard; onOpen(): void }) {
   const t = useTheme();
@@ -65,6 +66,7 @@ export function RoutinesTab({ filter }: { filter: string | null }) {
   const { choresData, people, person, today } = useApp();
   const [open, setOpen] = useState<{ routineId: string; personId: string } | null>(null);
   const [editing, setEditing] = useState<Routine | null | undefined>(undefined);
+  const [adding, setAdding] = useState(false);
   const cards = routineCards(choresData, people, today, filter);
   const openCard = open ? cards.find(c => c.routine.id === open.routineId && c.person.id === open.personId) ?? null : null;
   const isAdult = person?.role === 'adult';
@@ -79,12 +81,13 @@ export function RoutinesTab({ filter }: { filter: string | null }) {
       ) : null}
       {isAdult ? (
         <View style={{ gap: 8 }}>
-          <Button label="Add a routine" onPress={() => setEditing(null)} />
+          <Button label="Add a routine" onPress={() => setAdding(true)} />
           {choresData.routines.map(r => <Button key={r.id} kind="quiet" label={`Edit ${r.emoji} ${r.name}`} onPress={() => setEditing(r)} />)}
         </View>
       ) : null}
       <RunSheet card={openCard} onClose={() => setOpen(null)} />
       <RoutineForm routine={editing} onClose={() => setEditing(undefined)} />
+      <AddRoutine open={adding} onClose={() => setAdding(false)} />
     </View>
   );
 }

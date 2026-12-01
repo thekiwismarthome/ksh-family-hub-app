@@ -34,3 +34,8 @@ export const moneyText = (value: number, currency: string): string => {
   const s = value.toFixed(2);
   return currency ? `${s} ${currency}` : s;
 };
+
+/** How much one press of − or + changes an amount: 50 at a time for weighed or measured amounts, otherwise one. As in the hub. */
+export const quantityStep = (item: Pick<Item, 'quantity' | 'unit'>): number => (['g', 'ml'].includes(item.unit.toLowerCase()) && item.quantity >= 50 ? 50 : 1);
+/** Whether pressing − would take the item off the list. */
+export const removesItem = (item: Pick<Item, 'quantity' | 'unit'>): boolean => item.quantity <= quantityStep(item);

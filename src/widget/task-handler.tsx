@@ -4,6 +4,8 @@ import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
 import { emptyCalendar, type CalendarData } from '@/core/calendar-logic';
 import { emptyData, type ChoresData } from '@/core/chores-logic';
 import { localToday } from '@/core/dates';
+import { HA_EVENTS_KEY, parseEventCache } from '@/core/ha-calendar';
+import { getSetting } from '@/core/settings';
 import { todaySummary } from '@/core/widget-summary';
 import { openExpoDb } from '@/data/expo-db';
 import { todayWidget } from './today-widget';
@@ -17,7 +19,8 @@ async function loadToday() {
     return { ...empty(), ...(row ? JSON.parse(row.json) : {}) };
   };
   const [calendar, chores] = await Promise.all([read<CalendarData>('calendar', emptyCalendar), read<ChoresData>('chores', emptyData)]);
-  return todaySummary(calendar, chores, localToday());
+  const others = parseEventCache(await getSetting(db, HA_EVENTS_KEY)).events;
+  return todaySummary(calendar, chores, localToday(), 5, others);
 }
 
 export async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<void> {

@@ -2,22 +2,23 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Avatar, Body, Button, Card, Chip, Field, PersonRow, Screen, Title } from '@/components/ui';
+import { Avatar, Body, Button, Card, Chip, Field, PersonRow, Screen, Title, sheetColumn } from '@/components/ui';
 import { useApp } from '@/data/app-context';
 import { COLOURS, PeopleError, type Person, type Role } from '@/core/people';
 import { useTheme } from '@/theme/theme';
+import { choosePhoto } from '@/data/photo-picker';
 
 const ROLE_LABEL: Record<Role, string> = { adult: 'Adult', child: 'Child', guest: 'Guest' };
 const QUICK_EMOJI = ['🙂', '😎', '🦊', '🦄', '🦖', '🐼', '🐯', '🐸', '🦁', '🐙', '🚀', '⚽', '🎨', '🎸', '🌈', '⭐'];
 
-type Draft = { id: string | null; name: string; preferredName: string; emoji: string; color: string; role: Role; pin: string; hadPin: boolean; removePin: boolean };
-const blank = (count: number): Draft => ({ id: null, name: '', preferredName: '', emoji: '🙂', color: COLOURS[count % COLOURS.length], role: count === 0 ? 'adult' : 'child', pin: '', hadPin: false, removePin: false });
-const fromPerson = (p: Person): Draft => ({ id: p.id, name: p.name, preferredName: p.preferredName, emoji: p.emoji, color: p.color, role: p.role, pin: '', hadPin: p.hasPin, removePin: false });
+type Draft = { id: string | null; name: string; preferredName: string; emoji: string; color: string; role: Role; pin: string; hadPin: boolean; removePin: boolean; photo: string | null; userId: string | null };
+const blank = (count: number): Draft => ({ id: null, name: '', preferredName: '', emoji: '🙂', color: COLOURS[count % COLOURS.length], role: count === 0 ? 'adult' : 'child', pin: '', hadPin: false, removePin: false, photo: null, userId: null });
+const fromPerson = (p: Person): Draft => ({ id: p.id, name: p.name, preferredName: p.preferredName, emoji: p.emoji, color: p.color, role: p.role, pin: '', hadPin: p.hasPin, removePin: false, photo: p.photo, userId: p.userId ?? null });
 
 export default function People() {
   const t = useTheme();
   const router = useRouter();
-  const { people, repo, refreshPeople } = useApp();
+  const { people, repo, refreshPeople, picture, sync } = useApp();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
@@ -27,7 +28,7 @@ export default function People() {
     if (!draft) return;
     try {
       if (draft.pin && !/^\d{4}$/.test(draft.pin)) { setError('A PIN is four digits'); return; }
-      const base = { name: draft.name, preferredName: draft.preferredName, emoji: draft.emoji, color: draft.color, role: draft.role };
+      const base = { name: draft.name, preferredName: draft.preferredName, emoji: draft.emoji, color: draft.color, role: draft.role, photo: draft.photo };
       if (draft.id) await repo.update(draft.id, { ...base, ...(draft.pin ? { pin: draft.pin } : draft.removePin ? { pin: null } : {}) });
       else await repo.add({ ...base, pin: draft.pin || null });
       await refreshPeople();
@@ -48,6 +49,14 @@ export default function People() {
     ]);
   };
   const set = (patch: Partial<Draft>) => setDraft(d => (d ? { ...d, ...patch } : d));
+  const own = async (from: 'library' | 'camera') => {
+    setError(null);
+    try {
+      const photo = await choosePhoto(from);
+      if (photo) set({ photo });
+    } catch (e) { setError(e instanceof Error ? e.message : 'That picture could not be used'); }
+  };
+  const useHaPicture = () => { set({ photo: 'ha' }); void sync.refreshPictures(); };
 
   return (
     <Screen title="People & guests" back={() => router.back()}>
@@ -65,7 +74,7 @@ export default function People() {
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' }}>
           <Pressable style={{ flex: 1 }} onPress={close} accessibilityLabel="Close" />
           {draft ? (
-            <View style={{ backgroundColor: t.sheet, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '90%', paddingBottom: insets.bottom + 8 }}>
+            <View style={[sheetColumn, { backgroundColor: t.sheet, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '90%', paddingBottom: insets.bottom + 8 }]}>
               <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 16 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                   <Avatar person={draft} size={56} />
@@ -74,6 +83,17 @@ export default function People() {
                 <Field label="Name" value={draft.name} onChangeText={name => set({ name })} placeholder="Full name" autoCapitalize="words" maxLength={40} />
                 <Field label="Preferred name (shown in the hub)" value={draft.preferredName} onChangeText={preferredName => set({ preferredName })} placeholder="Optional, e.g. Alex" autoCapitalize="words" maxLength={40} />
                 <View style={{ gap: 8 }}>
+                  <Text style={{ color: t.muted, fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 }}>Picture</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    <Chip label="Emoji" on={!draft.photo} onPress={() => set({ photo: null })} />
+                    {draft.userId ? <Chip label="HA picture" on={draft.photo === 'ha'} onPress={useHaPicture} /> : null}
+                    <Chip label="Choose a photo" on={!!draft.photo?.startsWith('data:')} onPress={() => void own('library')} />
+                    <Chip label="Take a photo" onPress={() => void own('camera')} />
+                  </View>
+                  {draft.photo === 'ha' && !picture(draft) ? <Body muted style={{ fontSize: 13 }}>No Home Assistant picture has arrived for this person. It needs a connection to Home Assistant, and a picture on that person there (Settings → People).</Body> : null}
+                  {!draft.userId ? <Body muted style={{ fontSize: 13 }}>A Home Assistant picture is offered for people linked to a Home Assistant login. Link the login in the Home Assistant hub, then sync.</Body> : null}
+                </View>
+                {!draft.photo ? <View style={{ gap: 8 }}>
                   <Text style={{ color: t.muted, fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 }}>Emoji</Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                     {QUICK_EMOJI.map(e => (
@@ -83,7 +103,7 @@ export default function People() {
                       </Pressable>
                     ))}
                   </View>
-                </View>
+                </View> : null}
                 <View style={{ gap: 8 }}>
                   <Text style={{ color: t.muted, fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 }}>Colour</Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>

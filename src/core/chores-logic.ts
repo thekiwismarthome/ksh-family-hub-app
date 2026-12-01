@@ -36,10 +36,14 @@ export type PocketHistory = { person_id: string; start: Day; end: Day; earned: n
 export type Item = { until?: Day; chore_id: string; date: Day; status: string; done_by: string | null; approved_by: string | null; points: number; note: string | null };
 export type Run = { steps: string[]; completed_at: string | null };
 
+export type Seasonal = { enabled: boolean; handled: Record<string, { how: 'added' | 'skipped'; on: Day }> };
+
 export type ChoresData = {
   chores: Chore[]; routines: Routine[]; instances: Record<string, Instance>; gens: Record<string, number>;
   runs: Record<string, Run>; ledger: LedgerEntry[]; reminded: Record<string, boolean>; celebrations: Record<string, string>;
   rewards: Reward[]; redemptions: Redemption[]; pocket: Record<string, PocketRule>; pocket_history: PocketHistory[];
+  /** What the family did with the seasonal suggestions. Not there until something has been done. */
+  seasonal?: Seasonal;
 };
 type Raw = Record<string, any>;
 
@@ -526,6 +530,29 @@ export function adjustPoints(data: ChoresData, personId: string, points: number,
 
 // ---- reminders and housekeeping --------------------------------------------------------------------------------------
 /** Chores whose due time has just passed today and are not done yet (each is returned once). `now` is the phone's local time. */
+// ---- seasonal suggestions ---------------------------------------------------------------------------------------------
+const SUGGESTION_RE = /^[a-z0-9-]{1,40}$/;
+
+/** What this family did with the seasonal suggestions (on unless switched off). */
+export const seasonalState = (data: ChoresData): Seasonal => ({ enabled: data.seasonal?.enabled ?? true, handled: { ...(data.seasonal?.handled ?? {}) } });
+
+/**
+ * Remember that a suggestion was added or skipped (`how` null forgets it), or switch suggestions on or off. `on` is the date a
+ * chore was added for, so a job planned months ahead is not suggested again when its time comes.
+ */
+export function setSeasonal(data: ChoresData, today: Day, change: { itemId?: string; how?: string | null; on?: Day | null; enabled?: boolean }): Seasonal {
+  const state = seasonalState(data);
+  if (change.enabled !== undefined) state.enabled = Boolean(change.enabled);
+  if (change.itemId !== undefined) {
+    if (!SUGGESTION_RE.test(change.itemId)) throw new ChoreError('Not a suggestion');
+    if (change.how === null || change.how === undefined) delete state.handled[change.itemId];
+    else if (change.how === 'added' || change.how === 'skipped') state.handled[change.itemId] = { how: change.how, on: change.on ? parseDate(change.on) : today };
+    else throw new ChoreError('A suggestion is added or skipped');
+  }
+  data.seasonal = state;
+  return state;
+}
+
 export function dueReminders(data: ChoresData, now: Date, windowMinutes = 15): Chore[] {
   const out: Chore[] = [];
   const p = (n: number) => String(n).padStart(2, '0');

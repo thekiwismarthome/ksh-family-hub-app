@@ -27,6 +27,8 @@ export type Person = {
   photo: string | null;
   hasPin: boolean;
   notify: string | null;
+  /** The Home Assistant login this person is linked to (set in Home Assistant, arrives by syncing). */
+  userId?: string | null;
 };
 
 export type PersonInput = {
@@ -43,7 +45,7 @@ export type PersonInput = {
 
 type Row = {
   id: string; name: string; preferred_name: string; emoji: string; color: string; role: Role; photo: string | null;
-  pin_salt: string | null; pin_hash: string | null; notify: string | null;
+  pin_salt: string | null; pin_hash: string | null; notify: string | null; extra?: string | null;
 };
 
 /** The name shown everywhere: the preferred name when there is one. */
@@ -56,8 +58,12 @@ export class PeopleError extends Error {
 
 const toPerson = (r: Row): Person => ({
   id: r.id, name: r.name, preferredName: r.preferred_name, emoji: r.emoji, color: r.color, role: r.role,
-  photo: r.photo, hasPin: !!r.pin_hash, notify: r.notify,
+  photo: r.photo, hasPin: !!r.pin_hash, notify: r.notify, userId: loginOf(r.extra),
 });
+
+function loginOf(extra: string | null | undefined): string | null {
+  try { const id = extra ? JSON.parse(extra).user_id : null; return typeof id === 'string' && id ? id : null; } catch { return null; }
+}
 
 const validPin = (pin: string) => /^\d{4}$/.test(pin);
 

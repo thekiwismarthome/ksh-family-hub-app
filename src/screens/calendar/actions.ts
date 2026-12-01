@@ -23,5 +23,6 @@ export function useCalendarActions() {
     update: (id: string, raw: Record<string, unknown>) => act(d => C.updateEvent(d, id, raw)),
     remove: (id: string) => act(d => C.deleteEvent(d, id)),
     setShowChores: (on: boolean) => act(d => { d.settings = C.cleanSettings({ show_chores: on }, d.settings); }),
+    setCalendars: (ids: string[]) => act(d => { d.settings = C.cleanSettings({ ha_calendars: ids }, d.settings); }),
   };
 }

@@ -13,7 +13,7 @@ export const SCHEMAS: Record<SyncDoc, DocSchema> = {
     // a point is awarded once for a given key, whichever side wrote it down first
     ledger: { kind: 'list', identity: (r: any) => String(r.key ?? r.id) },
     pocket_history: { kind: 'list', identity: (r: any) => `${r.person_id}|${r.start}` },
-    instances: { kind: 'map' }, gens: { kind: 'map' }, runs: { kind: 'map' }, reminded: { kind: 'map' }, celebrations: { kind: 'map' }, pocket: { kind: 'map' },
+    seasonal: { kind: 'fields' }, instances: { kind: 'map' }, gens: { kind: 'map' }, runs: { kind: 'map' }, reminded: { kind: 'map' }, celebrations: { kind: 'map' }, pocket: { kind: 'map' },
   },
   calendar: { events: { kind: 'list', identity: id }, settings: { kind: 'fields' }, reminded: { kind: 'map' } },
   // pocket money is paid once for a key, even if the phone and Home Assistant both paid it

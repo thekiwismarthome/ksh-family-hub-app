@@ -12,18 +12,41 @@ cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
 Without your own key this is signed with a debug key. It installs fine, but the Play Store will not take it, and an app signed with
 a different key can only be installed over this one after uninstalling it (which loses its data).
 
+## Publishing an update the app can find
+
+The app looks for releases in this repository, **thekiwismarthome/ksh-family-hub-app**. It offers the highest release that is not
+a draft or pre-release, has a tag like `v0.7.0`, and has an `.apk` file. Commit and push first: the release is tagged on that commit.
+
+1. Raise `version` (also in `package.json`) and `android.versionCode` in `app.json`.
+2. Build the APK with `tools/build_release.sh`, **signed with the same key as the copies already installed**: Android refuses an update signed with another.
+3. `tools/publish_release.sh notes.md` uploads it. Write the notes for the people who use the app; the first few lines show in it.
+
+The permission `REQUEST_INSTALL_PACKAGES` (in `app.json`) is what lets the app hand an update to Android's installer. Google Play
+does not allow it for an app like this: remove it, and the update card, before building for the Play Store.
+
 ## Your own signing key (once)
 
 ```bash
+mkdir -p -m 700 ~/keys
 keytool -genkeypair -v -storetype PKCS12 -keystore ~/keys/ksh-upload.jks -alias ksh-upload \
         -keyalg RSA -keysize 2048 -validity 10000
 ```
 
-**Back this file up somewhere safe and never commit it.** Then build with the key given through the environment (the project's
-`plugins/with-release-signing.js` reads these; no secret is written into the repo):
+Put the settings in `~/keys/ksh-upload.env` (readable only by you: `chmod 600`):
 
 ```bash
-export KSH_KEYSTORE=$HOME/keys/ksh-upload.jks KSH_KEYSTORE_PASSWORD=... KSH_KEY_ALIAS=ksh-upload KSH_KEY_PASSWORD=...
+export KSH_KEYSTORE="$HOME/keys/ksh-upload.jks"
+export KSH_KEYSTORE_PASSWORD="..."
+export KSH_KEY_ALIAS="ksh-upload"
+export KSH_KEY_PASSWORD="..."
+```
+
+**Back up both files somewhere safe and never commit them.** If they are lost, installed copies can no longer be updated.
+`tools/build_release.sh` reads that file and builds the signed APK (the project's `plugins/with-release-signing.js` takes the values
+from the environment). For the Play Store, build a bundle instead:
+
+```bash
+source ~/keys/ksh-upload.env
 npx expo prebuild --platform android --clean
 cd android && ./gradlew bundleRelease        # the Play Store wants this: app/build/outputs/bundle/release/app-release.aab
 ```

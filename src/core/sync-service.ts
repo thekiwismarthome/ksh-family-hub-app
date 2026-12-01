@@ -7,6 +7,14 @@ import { HaError, HaSocket, type SocketFactory } from './ha-socket.ts';
 import { mergeDoc, same, sameDoc, type Json } from './sync-merge.ts';
 import { SCHEMAS, SYNC_DOCS, type SyncDoc } from './sync-schema.ts';
 import type { LocalDoc } from './sync-local.ts';
+import { PICTURES_KEY, PICTURES_MAX_AGE, haPicturesFrom, type HaPictures } from './pictures.ts';
+import { HA_CALENDARS_KEY, HA_DAYS_AHEAD, HA_DAYS_BACK, HA_EVENTS_KEY, HA_EVENTS_MAX_AGE, calendarsFrom, haEventsFrom, parseCalendars, parseEventCache, type HaCalendar, type HaEvent } from './ha-calendar.ts';
+import { addDays, localToday } from './dates.ts';
+
+/** Where the household's name is kept. */
+export const HOUSEHOLD_KEY = 'ha_household';
+/** Where Home Assistant's latitude is kept: it says which way round the seasons are. */
+export const LATITUDE_KEY = 'ha_latitude';
 
 export type Address = { name: string; url: string };
 /** What to do the first time, when the phone and Home Assistant both already have data. */
@@ -25,6 +33,14 @@ export type SyncDeps = {
   now(): string;
   /** Told after documents were changed by a sync (so screens that keep their own copy, like the people list, can reload). */
   onApplied?(docs: SyncDoc[]): void;
+  /** Told when the pictures Home Assistant has for its people were looked up again. */
+  onPictures?(pictures: HaPictures): void;
+  /** The household's name as set in the hub, shown at the top of the home page. */
+  onHousehold?(name: string): void;
+  onLatitude?(latitude: number | null): void;
+  /** The calendars Home Assistant has, and the events of the ones picked for the family calendar. */
+  onCalendars?(calendars: HaCalendar[]): void;
+  onEvents?(events: HaEvent[]): void;
 };
 
 const CONFIG_KEY = 'ha_sync';
@@ -52,6 +68,10 @@ export class SyncService {
   private again = false;
   private remoteHandler: (() => void) | null = null;
   private subscribedOn: HaSocket | null = null;
+  private picturesAt = 0;
+  private householdAt = 0;
+  private calendarsAt = 0;
+  private eventsAt = 0;
   private listeners = new Set<(s: SyncStatus) => void>();
   private state: SyncStatus = { phase: 'off', via: null, lastSync: null, message: null, docs: [] };
 
@@ -122,6 +142,20 @@ export class SyncService {
       await this.d.secrets.delete(TOKEN_KEY);
       this.token = null;
       await this.d.db.run('DELETE FROM sync_base');
+      await setSetting(this.d.db, PICTURES_KEY, '{}');
+      this.picturesAt = 0;
+      this.d.onPictures?.({});
+      await setSetting(this.d.db, HOUSEHOLD_KEY, '');
+      this.householdAt = 0;
+      this.d.onHousehold?.('');
+      await setSetting(this.d.db, LATITUDE_KEY, '');
+      await setSetting(this.d.db, HA_CALENDARS_KEY, '[]');
+      await setSetting(this.d.db, HA_EVENTS_KEY, '');
+      this.calendarsAt = 0;
+      this.eventsAt = 0;
+      this.d.onLatitude?.(null);
+      this.d.onCalendars?.([]);
+      this.d.onEvents?.([]);
       await this.saveConfig({ addresses: [], lastGood: null, lastSync: null });
     }
     this.set({ phase: 'off', via: null, message: null, docs: [] });
@@ -202,6 +236,9 @@ export class SyncService {
         if (unchanged) continue;
         if (await this.syncDoc(socket, name, st)) applied.push(name);
       }
+      await this.lookUpPictures(socket).catch(() => undefined);       // a missing picture never fails a sync
+      await this.lookUpHousehold(socket).catch(() => undefined);
+      await this.lookUpCalendars(socket).catch(() => undefined);
       const at = this.d.now();
       await this.saveConfig({ lastSync: at });
       if (applied.length) this.d.onApplied?.(applied);
@@ -215,6 +252,69 @@ export class SyncService {
         message: err.code === 'connect' || err.code === 'timeout' || err.code === 'closed' ? 'Cannot reach Home Assistant right now. Changes are kept on this phone and sent when it is back.' : err.message,
       });
     }
+  }
+
+  /** The pictures of the logins people are linked to. Asking for every state is not small, so only now and then. */
+  private async lookUpPictures(socket: HaSocket): Promise<void> {
+    if (Date.now() - this.picturesAt < PICTURES_MAX_AGE) return;
+    const linked = await this.d.db.first<{ n: number }>(`SELECT COUNT(*) AS n FROM people WHERE extra LIKE '%"user_id":"%'`);
+    if (!linked?.n) return;
+    const pictures = haPicturesFrom(await socket.call('get_states'));
+    await setSetting(this.d.db, PICTURES_KEY, JSON.stringify(pictures));
+    this.picturesAt = Date.now();
+    this.d.onPictures?.(pictures);
+  }
+
+  private async lookUpHousehold(socket: HaSocket): Promise<void> {
+    if (Date.now() - this.householdAt < PICTURES_MAX_AGE) return;
+    const res = await socket.call<{ households?: { name?: unknown }[] }>('ksh_family_hub/households/list');
+    const name = String(res.households?.[0]?.name ?? '').trim();
+    await setSetting(this.d.db, HOUSEHOLD_KEY, name);
+    this.householdAt = Date.now();
+    this.d.onHousehold?.(name);
+    const config = await socket.call<{ latitude?: unknown }>('get_config');
+    const latitude = typeof config.latitude === 'number' ? config.latitude : null;
+    await setSetting(this.d.db, LATITUDE_KEY, latitude === null ? '' : String(latitude));
+    this.d.onLatitude?.(latitude);
+  }
+
+  /** The other calendars Home Assistant has (now and then), and the events of the picked ones (more often). */
+  private async lookUpCalendars(socket: HaSocket): Promise<void> {
+    let calendars = parseCalendars(await getSetting(this.d.db, HA_CALENDARS_KEY));
+    if (Date.now() - this.calendarsAt >= PICTURES_MAX_AGE) {
+      calendars = calendarsFrom(await socket.call('get_states'));
+      await setSetting(this.d.db, HA_CALENDARS_KEY, JSON.stringify(calendars));
+      this.calendarsAt = Date.now();
+      this.d.onCalendars?.(calendars);
+    }
+    const doc = (await this.d.docs.calendar.read()) as { settings?: { ha_calendars?: string[] } } | null;
+    const picks = [...(doc?.settings?.ha_calendars ?? [])].sort();
+    const kept = parseEventCache(await getSetting(this.d.db, HA_EVENTS_KEY));
+    if (kept.picks.join() === picks.join() && (!picks.length || Date.now() - this.eventsAt < HA_EVENTS_MAX_AGE)) return;
+    // a picked calendar that no longer exists would make the whole question fail
+    const known = picks.filter(p => calendars.some(c => c.entity === p));
+    const today = localToday();
+    const from = addDays(today, -HA_DAYS_BACK), to = addDays(today, HA_DAYS_AHEAD);
+    const answer = known.length ? await socket.call<{ response?: unknown }>('call_service', {
+      domain: 'calendar', service: 'get_events', target: { entity_id: known }, return_response: true,
+      service_data: { start_date_time: `${from}T00:00:00`, end_date_time: `${to}T23:59:59` },
+    }) : { response: {} };
+    const events = haEventsFrom(answer.response, calendars, from, to);
+    await setSetting(this.d.db, HA_EVENTS_KEY, JSON.stringify({ picks, events }));
+    this.eventsAt = Date.now();
+    this.d.onEvents?.(events);
+  }
+
+  /** Look the pictures up again now (someone is choosing one). */
+  refreshCalendars(): Promise<void> {
+    this.calendarsAt = 0;
+    this.eventsAt = 0;
+    return this.syncNow();
+  }
+
+  refreshPictures(): Promise<void> {
+    this.picturesAt = 0;
+    return this.syncNow();
   }
 
   /** Returns true if the phone's copy changed. */

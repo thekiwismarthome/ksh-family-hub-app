@@ -13,9 +13,12 @@ import type { RecipesData } from '@/core/recipes-logic';
 import { RecipesStore } from '@/core/recipes-store';
 import { settlePocketMoney } from '@/core/pocket-settle';
 import { setMoneyCurrency } from '@/core/money';
-import { SyncService, type SyncStatus } from '@/core/sync-service';
+import { HOUSEHOLD_KEY, LATITUDE_KEY, SyncService, type SyncStatus } from '@/core/sync-service';
+import { HA_CALENDARS_KEY, HA_EVENTS_KEY, parseCalendars, parseEventCache, type HaCalendar, type HaEvent } from '@/core/ha-calendar';
+import { isNorth } from '@/core/seasonal';
 import { localDocs } from '@/core/sync-local';
 import { mediaUrl } from '@/core/sync-address';
+import { PICTURES_KEY, parsePictures, pictureOf, type HaPictures, type Pictured } from '@/core/pictures';
 import { phoneSecrets } from './secret-store';
 import { localToday, type Day } from '@/core/dates';
 import { parsePrefs, planReminders, DEFAULT_REMINDERS, type ReminderPrefs } from '@/core/reminders';
@@ -62,6 +65,15 @@ type AppState = {
   syncStatus: SyncStatus;
   /** A picture address Home Assistant serves ("/local/…") made whole; other addresses pass through. */
   media(url: string | null | undefined): string | null;
+  /** The household's name from the hub, or empty when there is none. */
+  household: string;
+  /** Home Assistant's other calendars, and the events of those picked for the family calendar. */
+  haCalendars: HaCalendar[];
+  haEvents: HaEvent[];
+  /** Whether home is north of the equator (it turns the seasons round). */
+  north: boolean;
+  /** The picture to show for a person, or null for their emoji. */
+  picture(person: Pictured): string | null;
   /** The chores document and a number that changes whenever it does (so screens redraw). */
   chores: ChoresStore;
   choresData: ChoresData;
@@ -106,6 +118,11 @@ export function AppProvider({ children, loading, failed }: { children: ReactNode
   const recipesRef = useRef<RecipesStore | null>(null);
   const syncRef = useRef<SyncService | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>({ phase: 'off', via: null, lastSync: null, message: null, docs: [] });
+  const [haPictures, setHaPictures] = useState<HaPictures>({});
+  const [household, setHousehold] = useState('');
+  const [haCalendars, setHaCalendars] = useState<HaCalendar[]>([]);
+  const [haEvents, setHaEvents] = useState<HaEvent[]>([]);
+  const [latitude, setLatitude] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -136,8 +153,19 @@ export function AppProvider({ children, loading, failed }: { children: ReactNode
           db: opened, docs: localDocs(opened, { chores: store, calendar: cal, finance: fin, shopping: shop, recipes: rec }, () => new Date().toISOString()),
           secrets: phoneSecrets, socketFactory: url => new WebSocket(url) as any, now: () => new Date().toISOString(),
           onApplied: docs => { if (docs.includes('people')) void repo.list().then(l => { if (!cancelled) setPeople(l); }); },
+          onPictures: found => { if (!cancelled) setHaPictures(found); },
+          onHousehold: name => { if (!cancelled) setHousehold(name); },
+          onLatitude: value => { if (!cancelled) setLatitude(value); },
+          onCalendars: found => { if (!cancelled) setHaCalendars(found); },
+          onEvents: found => { if (!cancelled) setHaEvents(found); },
         });
         await service.load();
+        setHaPictures(parsePictures(await getSetting(opened, PICTURES_KEY)));
+        setHousehold((await getSetting(opened, HOUSEHOLD_KEY)) ?? '');
+        setHaCalendars(parseCalendars(await getSetting(opened, HA_CALENDARS_KEY)));
+        setHaEvents(parseEventCache(await getSetting(opened, HA_EVENTS_KEY)).events);
+        const lat = Number((await getSetting(opened, LATITUDE_KEY)) || NaN);
+        setLatitude(Number.isFinite(lat) ? lat : null);
         service.subscribe(setSyncStatus);
         setSyncStatus(service.status);
         syncRef.current = service;
@@ -220,10 +248,10 @@ export function AppProvider({ children, loading, failed }: { children: ReactNode
     if (!db || !calendarRef.current || !storeRef.current) return;
     const timer = setTimeout(() => {
       const cal = calendarRef.current!.data, chores = storeRef.current!.data;
-      void requestWidgetUpdate({ widgetName: WIDGET_NAME, renderWidget: () => todayWidget(todaySummary(cal, chores, localToday())) }).catch(() => undefined);
+      void requestWidgetUpdate({ widgetName: WIDGET_NAME, renderWidget: () => todayWidget(todaySummary(cal, chores, localToday(), 5, haEvents)) }).catch(() => undefined);
     }, 1000);
     return () => clearTimeout(timer);
-  }, [db, rev, today]);
+  }, [db, rev, today, haEvents]);
 
   const setReminders = useCallback(async (prefs: ReminderPrefs) => { if (db) { setRemindersState(prefs); await setSetting(db, 'reminders', JSON.stringify(prefs)); } }, [db]);
   const setKiosk = useCallback(async (on: boolean) => { if (db) { setKioskState(on); await setSetting(db, 'kiosk', on ? '1' : '0'); } }, [db]);
@@ -274,10 +302,10 @@ export function AppProvider({ children, loading, failed }: { children: ReactNode
 
   const value = useMemo<AppState | null>(
     () => (db && repoRef.current && storeRef.current && shoppingRef.current && calendarRef.current && financeRef.current && recipesRef.current && syncRef.current
-      ? { db, repo: repoRef.current, people, settings, refreshPeople, setTheme, setMode, setRegion, shopping: shoppingRef.current, shoppingData: shoppingRef.current.data, catalog, calendar: calendarRef.current, calendarData: calendarRef.current.data, finance: financeRef.current, financeData: financeRef.current.data, recipes: recipesRef.current, recipesData: recipesRef.current.data, sync: syncRef.current!, syncStatus, media: (u: string | null | undefined) => mediaUrl(u, syncRef.current?.config.lastGood ?? syncStatus.via), chores: storeRef.current, choresData: storeRef.current.data, person, actor, switchTo, kidsLock, lockKids, unlockKids, today, reminders, setReminders, kiosk, setKiosk }
+      ? { db, repo: repoRef.current, people, settings, refreshPeople, setTheme, setMode, setRegion, shopping: shoppingRef.current, shoppingData: shoppingRef.current.data, catalog, calendar: calendarRef.current, calendarData: calendarRef.current.data, finance: financeRef.current, financeData: financeRef.current.data, recipes: recipesRef.current, recipesData: recipesRef.current.data, sync: syncRef.current!, syncStatus, household, haCalendars, haEvents, north: isNorth(latitude, settings.region || getLocales()[0]?.regionCode || 'NZ'), media: (u: string | null | undefined) => mediaUrl(u, syncRef.current?.config.lastGood ?? syncStatus.via), picture: (p: Pictured) => pictureOf(p, haPictures, u => mediaUrl(u, syncRef.current?.config.lastGood ?? syncStatus.via)), chores: storeRef.current, choresData: storeRef.current.data, person, actor, switchTo, kidsLock, lockKids, unlockKids, today, reminders, setReminders, kiosk, setKiosk }
       : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [db, people, settings, refreshPeople, setTheme, setMode, setRegion, catalog, rev, syncStatus, person, actor, switchTo, kidsLock, lockKids, unlockKids, today, reminders, setReminders, kiosk, setKiosk]);
+    [db, people, settings, refreshPeople, setTheme, setMode, setRegion, catalog, rev, syncStatus, haPictures, household, haCalendars, haEvents, latitude, person, actor, switchTo, kidsLock, lockKids, unlockKids, today, reminders, setReminders, kiosk, setKiosk]);
 
   if (error) return <>{failed(error)}</>;
   if (!value) return <>{loading}</>;

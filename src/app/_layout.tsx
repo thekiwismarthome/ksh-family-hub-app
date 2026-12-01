@@ -1,14 +1,19 @@
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useRouter, useSegments } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as NavigationBar from 'expo-navigation-bar';
 import { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { useRef } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider, useApp } from '@/data/app-context';
 import { CelebrationHost } from '@/components/celebrate';
+import { Rail } from '@/components/rail';
+import { ShellButtons } from '@/components/shell-buttons';
+import { HeaderExtras } from '@/components/ui';
+import { useWide } from '@/theme/layout';
+import { checkForUpdate } from '@/data/updater';
 import { KidsView } from '@/screens/kids';
 import { useKidsStyle } from '@/screens/kids/use-kids-style';
 import { ThemeProvider, useTheme } from '@/theme/theme';
@@ -40,6 +45,16 @@ function NotificationRouter() {
   return null;
 }
 
+/** Looks for a newer version when the app opens, and now and then when it comes back. */
+function UpdateWatch() {
+  useEffect(() => {
+    void checkForUpdate();
+    const sub = AppState.addEventListener('change', s => { if (s === 'active') void checkForUpdate(); });
+    return () => sub.remove();
+  }, []);
+  return null;
+}
+
 /** Kiosk mode: the screen stays on, and the phone's own bars stay out of the way. */
 function KioskMode() {
   useKeepAwake('kiosk');
@@ -54,6 +69,10 @@ function Shell() {
   const t = useTheme();
   const { kidsLock, people, kiosk } = useApp();
   const [kidsStyle] = useKidsStyle();
+  const wide = useWide();
+  // a tablet keeps the side menu beside every page except the kids' screen
+  const section = useSegments()[0] as string | undefined;
+  const railed = wide && section !== 'kids';
   const locked = kidsLock ? people.find(p => p.id === kidsLock) : null;
   // A device locked to a child's screen shows only that, until a grown-up unlocks it
   if (locked) {
@@ -71,9 +90,17 @@ function Shell() {
       <StatusBar style={t.dark ? 'light' : 'dark'} hidden={kiosk} />
       {kiosk ? <KioskMode /> : null}
       <NotificationRouter />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg }, animation: 'slide_from_right' }}>
-        <Stack.Screen name="(tabs)" />
-      </Stack>
+      <UpdateWatch />
+      <HeaderExtras.Provider value={railed ? <ShellButtons /> : null}>
+        <View style={{ flex: 1, flexDirection: 'row', backgroundColor: t.bg }}>
+          {railed ? <Rail /> : null}
+          <View style={{ flex: 1 }}>
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg }, animation: wide ? 'fade' : 'slide_from_right' }}>
+              <Stack.Screen name="(tabs)" />
+            </Stack>
+          </View>
+        </View>
+      </HeaderExtras.Provider>
       <CelebrationHost />
     </>
   );

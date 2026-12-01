@@ -1,10 +1,24 @@
-import { type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSegments } from 'expo-router';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import { useApp } from '@/data/app-context';
+import type { Pictured } from '@/core/pictures';
 import { useTheme } from '@/theme/theme';
+import { useWide } from '@/theme/layout';
 import type { Person } from '@/core/people';
 import { displayName } from '@/core/people';
+
+/** On a wide screen (a tablet, or a phone on its side) pages and panels stay a readable width, in the middle. */
+export const column = { width: '100%', maxWidth: 840, alignSelf: 'center' } as const;
+export const sheetColumn = { width: '100%', maxWidth: 640, alignSelf: 'center' } as const;
+
+/** Buttons the tablet shell adds to the right of every page's header. */
+export const HeaderExtras = createContext<ReactNode>(null);
+/** The pages the side menu leads to: on a tablet they need no back arrow. */
+const SECTIONS = ['(tabs)', 'calendar', 'finance', 'people', 'settings', 'homeassistant'];
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const t = useTheme();
@@ -36,11 +50,14 @@ export function Button({ label, onPress, kind = 'primary', disabled, style, fit 
   );
 }
 
-export function Chip({ label, on, onPress, color }: { label: string; on?: boolean; onPress(): void; color?: string }) {
+/** With `person`, their face sits before the label. */
+export function Chip({ label, on, onPress, color, person }: { label: string; on?: boolean; onPress(): void; color?: string; person?: Face }) {
   const t = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: !!on }} onPress={onPress}
-      style={[styles.chip, { borderColor: on ? (color ?? t.accent) : t.border, backgroundColor: on ? (color ?? t.accent) : 'transparent' }]}>
+      style={[styles.chip, { borderColor: on ? (color ?? t.accent) : t.border, backgroundColor: on ? (color ?? t.accent) : 'transparent' },
+        person ? { flexDirection: 'row', alignItems: 'center', gap: 7, paddingLeft: 6, paddingVertical: 5 } : null]}>
+      {person ? <Avatar person={person} size={26} /> : null}
       <Text style={{ color: on ? t.accentInk : t.muted, fontWeight: '700', fontSize: 14 }}>{label}</Text>
     </Pressable>
   );
@@ -57,11 +74,19 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
   );
 }
 
+type Face = Pick<Person, 'emoji' | 'color'> & Pictured;
+
 /** The person's circle: their picture, or their emoji on their colour. */
-export function Avatar({ person, size = 44 }: { person: Pick<Person, 'emoji' | 'color'>; size?: number }) {
+export function Avatar({ person, size = 44 }: { person: Face; size?: number }) {
+  const { picture } = useApp();
+  const uri = picture(person);
+  const [broken, setBroken] = useState<string | null>(null);
+  const show = uri && uri !== broken ? uri : null;
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: person.color, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ fontSize: size * 0.52 }}>{person.emoji}</Text>
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: person.color, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+      {show ? <Image source={{ uri: show }} contentFit="cover" cachePolicy="memory-disk" onError={() => setBroken(show)}
+        style={{ width: size - 4, height: size - 4, borderRadius: size / 2 }} />
+        : <Text style={{ fontSize: size * 0.52 }}>{person.emoji}</Text>}
     </View>
   );
 }
@@ -84,19 +109,26 @@ export function PersonRow({ person, right, onPress }: { person: Person; right?: 
 /**
  * A page: background, top bar with a title and optional actions, and room for the phone's notch.
  * Pages outside the tab menu also keep clear of the 3-button navigation bar; pages inside it already sit above the menu.
+ * On a tablet the side menu is beside the page, the header runs its full width, and `max` limits how wide the content grows.
  */
-export function Screen({ title, children, right, back }: { title: string; children: ReactNode; right?: ReactNode; back?: () => void }) {
+export function Screen({ title, children, right, back, max = 840 }: { title: string; children: ReactNode; right?: ReactNode; back?: () => void; max?: number }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const inTabs = useSegments()[0] === '(tabs)';
+  const section = useSegments()[0] as string | undefined;
+  const wide = useWide();
+  const extras = useContext(HeaderExtras);
+  const railed = wide && section !== 'kids';
+  const inTabs = section === '(tabs)';
+  const showBack = back && !(railed && SECTIONS.includes(section ?? ''));
   return (
-    <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top, paddingBottom: inTabs ? 0 : insets.bottom }}>
-      <View style={styles.topbar}>
-        {back ? <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} hitSlop={12}><Text style={{ color: t.text, fontSize: 26 }}>‹</Text></Pressable> : null}
-        <Text accessibilityRole="header" style={[styles.pageTitle, { color: t.text }]} numberOfLines={1}>{title}</Text>
+    <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top, paddingBottom: inTabs && !wide ? 0 : insets.bottom, paddingLeft: railed ? 0 : insets.left, paddingRight: insets.right }}>
+      <View style={[styles.topbar, railed ? styles.topbarWide : column]}>
+        {showBack ? <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} hitSlop={12}><Text style={{ color: t.text, fontSize: 26 }}>‹</Text></Pressable> : null}
+        <Text accessibilityRole="header" style={[styles.pageTitle, railed && styles.pageTitleWide, { color: t.text }]} numberOfLines={1}>{title}</Text>
         {right}
+        {railed ? extras : null}
       </View>
-      {children}
+      <View style={[column, { flex: 1 }, railed && { maxWidth: max }]}>{children}</View>
     </View>
   );
 }
@@ -113,6 +145,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
   topbar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 12, minHeight: 60 },
   pageTitle: { flex: 1, fontSize: 22, fontWeight: '800', letterSpacing: -0.2 },
+  topbarWide: { paddingLeft: 6, paddingRight: 16, paddingVertical: 10, minHeight: 70 },
+  pageTitleWide: { fontSize: 20 },
 });
 
 // ---- more shared pieces ------------------------------------------------------------------------------------------------
@@ -125,7 +159,7 @@ export function Sheet({ visible, onClose, children, title, full }: { visible: bo
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" />
-        <View style={{ backgroundColor: t.sheet, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: full ? '94%' : '90%', paddingBottom: insets.bottom + 8 }}>
+        <View style={[sheetColumn, { backgroundColor: t.sheet, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: full ? '94%' : '90%', paddingBottom: insets.bottom + 8 }]}>
           <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ padding: 20, gap: 16 }}>
             {title ? <Title>{title}</Title> : null}
             {children}
@@ -136,17 +170,22 @@ export function Sheet({ visible, onClose, children, title, full }: { visible: bo
   );
 }
 
-/** A row of tabs, one chosen. */
-export function Segmented<T extends string>({ options, value, onChange }: { options: { id: T; label: string }[]; value: T; onChange(v: T): void }) {
+/** A row of tabs, one chosen. On a tablet: separate pills with icons, as in the hub. */
+export function Segmented<T extends string>({ options, value, onChange }: { options: { id: T; label: string; icon?: keyof typeof MaterialCommunityIcons.glyphMap }[]; value: T; onChange(v: T): void }) {
   const t = useTheme();
+  const wide = useWide();
   return (
-    <View accessibilityRole="tablist" style={{ flexDirection: 'row', backgroundColor: t.surface2, borderRadius: 999, padding: 4, gap: 4 }}>
+    <View accessibilityRole="tablist" style={wide ? { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } : { flexDirection: 'row', backgroundColor: t.surface2, borderRadius: 999, padding: 4, gap: 4 }}>
       {options.map(o => {
         const on = o.id === value;
+        const ink = on ? t.accentInk : t.muted;
         return (
           <Pressable key={o.id} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(o.id)}
-            style={{ flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 999, backgroundColor: on ? t.accent : 'transparent' }}>
-            <Text style={{ color: on ? t.accentInk : t.muted, fontWeight: '800', fontSize: 14 }}>{o.label}</Text>
+            style={wide
+              ? { flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, borderColor: on ? t.accent : t.border, backgroundColor: on ? t.accent : 'transparent' }
+              : { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 999, backgroundColor: on ? t.accent : 'transparent' }}>
+            {wide && o.icon ? <MaterialCommunityIcons name={o.icon} size={18} color={ink} /> : null}
+            <Text style={{ color: ink, fontWeight: '800', fontSize: 14 }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -194,7 +233,7 @@ export function Label({ children }: { children: ReactNode }) {
 }
 
 /** Small overlapping circles for the people something is for. */
-export function Faces({ people, size = 24 }: { people: Pick<Person, 'id' | 'emoji' | 'color'>[]; size?: number }) {
+export function Faces({ people, size = 24 }: { people: (Face & Pick<Person, 'id'>)[]; size?: number }) {
   const t = useTheme();
   return (
     <View style={{ flexDirection: 'row' }}>

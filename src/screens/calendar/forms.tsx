@@ -107,7 +107,7 @@ export function EventForm({ event, day, onClose }: { event: CalEvent | null | un
         <Label>Who is it for?</Label>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Chip label="Everyone" on={!(f.people ?? []).length} onPress={() => set({ people: [] })} />
-          {people.map(p => <Chip key={p.id} label={`${p.emoji} ${displayName(p)}`} on={(f.people ?? []).includes(p.id)} color={p.color}
+          {people.map(p => <Chip key={p.id} label={displayName(p)} person={p} on={(f.people ?? []).includes(p.id)} color={p.color}
             onPress={() => set({ people: (f.people ?? []).includes(p.id) ? f.people.filter((x: string) => x !== p.id) : [...(f.people ?? []), p.id] })} />)}
         </View>
       </View>

@@ -6,6 +6,12 @@ that work on the phone with no server. Home Assistant is optional, for syncing t
 
 Built with React Native and Expo. The family's data lives in SQLite on the phone.
 
+## Install
+
+Download the `.apk` from the [latest release](https://github.com/thekiwismarthome/ksh-family-hub-app/releases/latest) on an Android
+phone or tablet (64-bit) and open it. Android asks you to allow installing from your browser; Samsung's Auto Blocker has to be off.
+After that the app tells you when there is a newer version and installs it for you.
+
 ## Status
 
 | Stage | What | State |
@@ -17,6 +23,7 @@ Built with React Native and Expo. The family's data lives in SQLite on the phone
 | 4 | Calendar (month and coming up, events that repeat, chores alongside), Meals (recipes from a web page or by hand, scaling, meal plan, ingredients to the shopping list), Finance (Cash and Bank, pocket money paid automatically) | **done** |
 | 5 | Optional sync with Home Assistant (home Wi-Fi, Nabu Casa or VPN): live updates, works offline and catches up, Home Assistant wins clashes. Needs the integration's new `ksh_sync` part (2026.11.4) | **done** (needs integration 2026.11.4 or newer) |
 | 6 | Reminders as phone notifications (events and chores, even when the app is closed), a home-screen widget for today, kiosk mode for a wall tablet, signing and Play Store preparation ([docs/RELEASING.md](docs/RELEASING.md), [privacy policy](docs/PRIVACY.md)) | **done** (not yet on the Play Store) |
+| 7 | Tablet layout like the hub, pictures for people, ready-made chores and seasonal jobs, Home Assistant calendars, updates from inside the app | **done** |
 
 ## Develop
 
@@ -27,13 +34,15 @@ npm run typecheck
 npx expo start --android    # on a phone or emulator
 ```
 
-Build an APK to install by hand (JDK 21 and the Android SDK needed):
+Build an APK to install by hand (Android Studio's JDK and the Android SDK needed):
 
 ```bash
 npx expo prebuild --platform android
-cd android && JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./gradlew assembleRelease
+cd android && JAVA_HOME=/path/to/android-studio/jbr ./gradlew assembleRelease
 # android/app/build/outputs/apk/release/app-release.apk
 ```
+
+Signing and publishing a release: [docs/RELEASING.md](docs/RELEASING.md).
 
 ## How it is organised
 
@@ -47,3 +56,7 @@ tests/        the rules' tests; tests/golden/chores.json is recorded from the Ho
 
 The rules are written to match the Home Assistant integration (for example a PIN is kept as `sha256("salt:pin")`), so
 the two can be synced later.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).

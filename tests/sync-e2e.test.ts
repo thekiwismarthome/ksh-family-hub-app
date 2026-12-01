@@ -1,3 +1,5 @@
+import { HA_CALENDARS_KEY, HA_EVENTS_KEY, parseCalendars, parseEventCache } from '../src/core/ha-calendar.ts';
+import { setSeasonal } from '../src/core/chores-logic.ts';
 // The app's real sync service talking to a fake Home Assistant that runs the integration's real sync code
 // (tools/fake_ha_server.py). Skipped when Python, its websockets package or the integration folder is not there.
 import { test, before, after, afterEach, beforeEach } from 'node:test';
@@ -11,13 +13,15 @@ import { FinanceStore } from '../src/core/finance-store.ts';
 import { ShoppingStore } from '../src/core/shopping-store.ts';
 import { RecipesStore } from '../src/core/recipes-store.ts';
 import { PeopleRepo } from '../src/core/people.ts';
-import { SyncService, type Address, type FirstSync, type SecretStore } from '../src/core/sync-service.ts';
+import { SyncService, type Address, type FirstSync, type SecretStore, HOUSEHOLD_KEY , LATITUDE_KEY } from '../src/core/sync-service.ts';
 import { localDocs } from '../src/core/sync-local.ts';
 import * as C from '../src/core/calendar-logic.ts';
 import * as S from '../src/core/shopping-logic.ts';
 import * as F from '../src/core/finance-logic.ts';
 import * as R from '../src/core/recipes-logic.ts';
 import { setIdGenerator } from '../src/core/chores-logic.ts';
+import { PICTURES_KEY, parsePictures } from '../src/core/pictures.ts';
+import { getSetting } from '../src/core/settings.ts';
 
 const INTEGRATION = new URL('../../ksh-family-hub/custom_components/ksh_family_hub', import.meta.url).pathname;
 const canRun = existsSync(`${INTEGRATION}/sync/core.py`) && spawnSync('python3', ['-c', 'import websockets']).status === 0;
@@ -304,4 +308,43 @@ test('testing a connection reports what Home Assistant answered', { skip: !canRu
   assert.deepEqual(ok.docs, ['people', 'chores', 'calendar', 'finance', 'shopping', 'recipes']);
   await assert.rejects(() => p.svc.test([{ name: 'x', url: `http://127.0.0.1:${port}` }], 'nope'), /access token/);
   await assert.rejects(() => p.svc.test([{ name: 'x', url: 'http://127.0.0.1:9' }], TOKEN), /connect/i);
+});
+
+test('pictures: the one Home Assistant has for a linked person is looked up, and a picture of their own syncs back', { skip: !canRun }, async () => {
+  await server('add_person', { ref: 'sam-ha', name: 'Sam', role: 'adult', user_id: 'login1' });
+  await server('add_state', { entity_id: 'person.sam', attributes: { user_id: 'login1', entity_picture: '/api/image/serve/abc/512x512' } });
+  const p = await phone();
+  await p.svc.syncNow();
+  assert.equal(p.svc.status.phase, 'idle', p.svc.status.message ?? '');
+  assert.equal(await getSetting(p.db, HOUSEHOLD_KEY), 'The Test Family');
+  const sam = (await p.repo.list()).find(x => x.name === 'Sam')!;
+  assert.equal(sam.userId, 'login1');
+  assert.deepEqual(parsePictures(await getSetting(p.db, PICTURES_KEY)), { login1: '/api/image/serve/abc/512x512' });
+  await p.repo.update(sam.id, { photo: 'data:image/jpeg;base64,AAAA' });
+  await p.svc.syncNow();
+  const home = (await server('dump')).people.people.find((x: any) => x.id === sam.id);
+  assert.equal(home.photo, 'data:image/jpeg;base64,AAAA');
+  assert.equal(home.user_id, 'login1');
+  await p.svc.disable(true);
+  assert.deepEqual(parsePictures(await getSetting(p.db, PICTURES_KEY)), {});
+  assert.equal(await getSetting(p.db, HOUSEHOLD_KEY), '');
+});
+
+
+test('home assistant calendars: picked ones are fetched and kept, seasons follow the latitude, and seasonal choices sync', { skip: !canRun }, async () => {
+  await server('add_state', { entity_id: 'calendar.holidays', attributes: { friendly_name: 'Holidays' } });
+  const p = await phone();
+  await p.svc.syncNow();
+  assert.equal(await getSetting(p.db, LATITUDE_KEY), '-36.8');
+  assert.deepEqual(parseCalendars(await getSetting(p.db, HA_CALENDARS_KEY)), [{ entity: 'calendar.holidays', name: 'Holidays' }]);
+  assert.deepEqual(parseEventCache(await getSetting(p.db, HA_EVENTS_KEY)).events, []);
+  await p.stores.calendar.mutate(d => { d.settings.ha_calendars = ['calendar.holidays', 'calendar.gone']; });
+  await p.stores.chores.mutate(d => { setSeasonal(d, '2026-12-01', { itemId: 'watering', how: 'skipped' }); });
+  await p.svc.refreshCalendars();
+  assert.equal(p.svc.status.phase, 'idle', p.svc.status.message ?? '');
+  const kept = parseEventCache(await getSetting(p.db, HA_EVENTS_KEY));
+  assert.deepEqual(kept.events.map(e => [e.title, e.name]), [['Public holiday', 'Holidays']]);
+  assert.deepEqual((await server('dump')).chores.seasonal.handled.watering, { how: 'skipped', on: '2026-12-01' });
+  await p.svc.disable(true);
+  assert.deepEqual(parseEventCache(await getSetting(p.db, HA_EVENTS_KEY)).events, []);
 });

@@ -87,3 +87,14 @@ export const dayLabel = (day: Day, today: Day): string => {
 
 /** A time typed as digits, shown as 17:30. */
 export const formatTime = (s: string): string => { const d = s.replace(/\D/g, '').slice(0, 4); return d.length > 2 ? `${d.slice(0, 2)}:${d.slice(2)}` : d; };
+
+const SHORT_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+/** How often a chore comes round, in words. */
+export function repeatText(rec: Chore['recurrence']): string {
+  const on = (days: number[]) => (days.length === 2 && days.includes(5) && days.includes(6) ? 'the weekend' : [...days].sort().map(d => SHORT_DAYS[d]).join(', '));
+  if (rec.type === 'daily') return 'Every day';
+  if (rec.type === 'once') return `Once, on ${rec.date}`;
+  if (rec.type === 'weekly') return `${rec.any ? 'Once each week, any of ' : 'Weekly on '}${on(rec.days)}`;
+  const unit = rec.every === 1 ? rec.unit : `${rec.every} ${rec.unit}s`;
+  return `Every ${unit}${rec.days?.length ? ` on ${on(rec.days)}` : ''}${rec.any ? ' (any of those days)' : ''}`;
+}

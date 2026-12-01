@@ -3,11 +3,13 @@ import { addDays, daysInMonth, diffDays, firstOfMonth, monday, parts, weekday, t
 import { dayItems, type Chore, type ChoresData, type Item } from './chores-logic.ts';
 import { choreIsFor } from './chores-view.ts';
 import { expand, type CalendarData, type Category, type Occurrence } from './calendar-logic.ts';
+import { HA_COLOUR, type HaEvent } from './ha-calendar.ts';
 
 export type Who = { id: string; role: string } | null;
 
 export type Entry =
   | { kind: 'event'; occ: Occurrence }
+  | { kind: 'ha'; ha: HaEvent }
   | { kind: 'chore'; chore: Chore; item: Item };
 
 export const CATEGORY_COLOURS: Record<Category, string> = {
@@ -49,9 +51,20 @@ export function monthGrid(day: Day): Day[][] {
 
 const choreFilter = (who: Who): string | null => (who && who.role !== 'adult' ? who.id : null);
 
+/** Events of the other calendars that are still picked. A guest sees only the events they are on, so none of these. */
+const shownHa = (cal: CalendarData, ha: HaEvent[], who: Who): HaEvent[] => (who?.role === 'guest' ? [] : ha.filter(h => cal.settings.ha_calendars.includes(h.calendar)));
+
+/** All day first, then by start time. */
+const startKey = (e: Entry): string => {
+  const x = e.kind === 'event' ? e.occ : e.kind === 'ha' ? e.ha : null;
+  return !x || x.all_day ? '' : x.start_time ?? '';
+};
+
 /** Everything on one day: events in time order, then the chores due. Chores only when the calendar is set to show them. */
-export function dayEntries(cal: CalendarData, chores: ChoresData, day: Day, who: Who): Entry[] {
+export function dayEntries(cal: CalendarData, chores: ChoresData, day: Day, who: Who, ha: HaEvent[] = []): Entry[] {
   const out: Entry[] = expand(cal, day, day, who).map(occ => ({ kind: 'event', occ }));
+  const others: Entry[] = shownHa(cal, ha, who).filter(h => h.date === day).map(h => ({ kind: 'ha', ha: h }));
+  if (others.length) { out.push(...others); out.sort((a, b) => startKey(a).localeCompare(startKey(b))); }
   if (cal.settings.show_chores) {
     const filter = choreFilter(who);
     const rows = dayItems(chores, day)
@@ -66,7 +79,7 @@ export function dayEntries(cal: CalendarData, chores: ChoresData, day: Day, who:
 export type Mark = { events: number; chores: number; colours: string[] };
 
 /** For each day of a month grid: how many events and chores, and the colours of the first few events (for the dots). */
-export function monthMarks(cal: CalendarData, chores: ChoresData, weeks: Day[][], who: Who): Record<Day, Mark> {
+export function monthMarks(cal: CalendarData, chores: ChoresData, weeks: Day[][], who: Who, ha: HaEvent[] = []): Record<Day, Mark> {
   const start = weeks[0][0], end = weeks[weeks.length - 1][6];
   const marks: Record<Day, Mark> = {};
   const mark = (d: Day): Mark => (marks[d] ??= { events: 0, chores: 0, colours: [] });
@@ -75,6 +88,12 @@ export function monthMarks(cal: CalendarData, chores: ChoresData, weeks: Day[][]
     m.events++;
     const colour = CATEGORY_COLOURS[occ.category];
     if (m.colours.length < 3 && !m.colours.includes(colour)) m.colours.push(colour);
+  }
+  for (const h of shownHa(cal, ha, who)) {
+    if (h.date < start || h.date > end) continue;
+    const m = mark(h.date);
+    m.events++;
+    if (m.colours.length < 3 && !m.colours.includes(HA_COLOUR)) m.colours.push(HA_COLOUR);
   }
   if (cal.settings.show_chores) {
     const filter = choreFilter(who);
@@ -90,7 +109,7 @@ export function monthMarks(cal: CalendarData, chores: ChoresData, weeks: Day[][]
 export type AgendaDay = { day: Day; entries: Entry[] };
 
 /** The next `days` days that have something on them (events only: chores have their own screen). */
-export function agenda(cal: CalendarData, from: Day, days: number, who: Who): AgendaDay[] {
+export function agenda(cal: CalendarData, from: Day, days: number, who: Who, ha: HaEvent[] = []): AgendaDay[] {
   const out: AgendaDay[] = [];
   const by = new Map<Day, Entry[]>();
   for (const occ of expand(cal, from, addDays(from, Math.min(days, 100) - 1), who)) {
@@ -98,7 +117,14 @@ export function agenda(cal: CalendarData, from: Day, days: number, who: Who): Ag
     list.push({ kind: 'event', occ });
     by.set(occ.occurs, list);
   }
-  for (const [day, entries] of [...by.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) out.push({ day, entries });
+  const to = addDays(from, Math.min(days, 100) - 1);
+  for (const h of shownHa(cal, ha, who)) {
+    if (h.date < from || h.date > to) continue;
+    const list = by.get(h.date) ?? [];
+    list.push({ kind: 'ha', ha: h });
+    by.set(h.date, list);
+  }
+  for (const [day, entries] of [...by.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) out.push({ day, entries: entries.sort((a, b) => startKey(a).localeCompare(startKey(b))) });
   return out;
 }
 
@@ -128,3 +154,18 @@ export const REMIND_CHOICES: { minutes: number | null; label: string }[] = [
   { minutes: null, label: 'None' }, { minutes: 0, label: 'At the time' }, { minutes: 15, label: '15 min' }, { minutes: 60, label: '1 hour' },
   { minutes: 1440, label: '1 day' }, { minutes: 2880, label: '2 days' },
 ];
+
+/** Only what concerns one person: events for them or for everyone, and chores they can do. null keeps everything. */
+export function forPerson(entries: Entry[], personId: string | null): Entry[] {
+  if (!personId) return entries;
+  return entries.filter(e => (e.kind === 'chore' ? choreIsFor(e.chore, personId) : e.kind === 'ha' || !e.occ.people.length || e.occ.people.includes(personId)));
+}
+
+/** "30 Nov – 6 Dec 2026" for the week a day is in. */
+export function weekTitle(day: Day): string {
+  const from = monday(day), to = addDays(from, 6);
+  const a = parts(from), b = parts(to);
+  const short = (m: number) => MONTHS[m - 1].slice(0, 3);
+  const left = a.month === b.month ? `${a.day}` : `${a.day} ${short(a.month)}${a.year === b.year ? '' : ` ${a.year}`}`;
+  return `${left} – ${b.day} ${short(b.month)} ${b.year}`;
+}

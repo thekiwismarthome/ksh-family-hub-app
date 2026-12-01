@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Image, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Image, Linking, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Body, Button, Card, Screen, Segmented, Stepper, Title } from '@/components/ui';
 import { ingredientText, scaleFactor } from '@/core/recipes-logic';
@@ -16,6 +16,7 @@ export function RecipeView({ id }: { id: string }) {
   const t = useTheme();
   const router = useRouter();
   const { recipesData, today, media } = useApp();
+  const { width } = useWindowDimensions();
   const { canEdit, canPlan, favourite, rate, toShopping, activeListName } = useRecipeActions();
   const recipe = recipesData.recipes.find(r => r.id === id) ?? null;
   const [tab, setTab] = useState<Tab>('ingredients');
@@ -40,7 +41,7 @@ export function RecipeView({ id }: { id: string }) {
   return (
     <Screen title={recipe.name} back={() => router.back()}>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
-        {media(recipe.image_url) ? <Image source={{ uri: media(recipe.image_url)! }} style={{ width: '100%', height: 200, borderRadius: 20, backgroundColor: t.surface2 }} resizeMode="cover" accessibilityLabel={recipe.name} /> : null}
+        {media(recipe.image_url) ? <Image source={{ uri: media(recipe.image_url)! }} style={{ width: '100%', height: width >= 700 ? 320 : 200, borderRadius: 20, backgroundColor: t.surface2 }} resizeMode="cover" accessibilityLabel={recipe.name} /> : null}
 
         <Card style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

@@ -3,6 +3,7 @@ import { Alert, Text, View } from 'react-native';
 import { Body, Button, Chip, Field, Label, Sheet, Stepper, Toggle } from '@/components/ui';
 import { EmojiPicker } from '@/components/emoji-picker';
 import * as L from '@/core/chores-logic';
+import type { ChoreTemplate, RoutineTemplate } from '@/core/hub-lists.generated';
 import { addDays } from '@/core/dates';
 import { displayName, type Person } from '@/core/people';
 import { useApp } from '@/data/app-context';
@@ -19,7 +20,7 @@ function PeoplePicker({ people, value, onChange, anyoneHint }: { people: Person[
       <Label>Who is it for?</Label>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <Chip label="Anyone" on={!value.length} onPress={() => onChange([])} />
-        {people.map(p => <Chip key={p.id} label={`${p.emoji} ${displayName(p)}`} on={value.includes(p.id)} color={p.color} onPress={() => toggle(p.id)} />)}
+        {people.map(p => <Chip key={p.id} label={displayName(p)} person={p} on={value.includes(p.id)} color={p.color} onPress={() => toggle(p.id)} />)}
       </View>
       {anyoneHint ? <Body muted style={{ fontSize: 12, lineHeight: 16 }}>{anyoneHint}</Body> : null}
     </View>
@@ -42,7 +43,8 @@ const confirm = (title: string, message: string, onYes: () => void) =>
   Alert.alert(title, message, [{ text: 'Keep', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: onYes }]);
 
 // ---- chore ---------------------------------------------------------------------------------------------------------------
-export function ChoreForm({ chore, onClose }: { chore: L.Chore | null | undefined; onClose(): void }) {
+/** `template` fills in a new chore picked from the ready-made list. */
+export function ChoreForm({ chore, onClose, template }: { chore: L.Chore | null | undefined; onClose(): void; template?: ChoreTemplate | null }) {
   const t = useTheme();
   const { people, today } = useApp();
   const { act } = useActions();
@@ -55,15 +57,15 @@ export function ChoreForm({ chore, onClose }: { chore: L.Chore | null | undefine
   useEffect(() => {
     if (chore === undefined) return;
     setError(null);
-    const rec: any = chore?.recurrence ?? { type: 'daily' };
+    const rec: any = chore?.recurrence ?? template?.recurrence ?? { type: 'daily' };
     setRepeat(rec.type);
     setF({
-      name: chore?.name ?? '', emoji: chore?.emoji ?? '✅', points: chore?.points ?? 1, assignees: chore?.assignees ?? [],
+      name: chore?.name ?? template?.name ?? '', emoji: chore?.emoji ?? template?.emoji ?? '✅', points: chore?.points ?? template?.points ?? 1, assignees: chore?.assignees ?? [],
       days: rec.type === 'weekly' ? rec.days : [], onceDate: rec.type === 'once' ? rec.date : today,
       any: !!rec.any, every: rec.type === 'custom' ? rec.every : 2, unit: rec.type === 'custom' ? rec.unit : 'week',
       due: chore?.due_time ?? '', remind: chore?.remind ?? true, approval: chore?.requires_approval ?? true, active: chore?.active ?? true,
     });
-  }, [chore, today]);
+  }, [chore, today, template]);
   if (!visible) return null;
 
   const save = async () => {
@@ -130,7 +132,7 @@ export function ChoreForm({ chore, onClose }: { chore: L.Chore | null | undefine
 // ---- routine -------------------------------------------------------------------------------------------------------------
 type StepDraft = { id?: string; text: string; emoji: string; days: number[] };
 
-export function RoutineForm({ routine, onClose }: { routine: L.Routine | null | undefined; onClose(): void }) {
+export function RoutineForm({ routine, onClose, template }: { routine: L.Routine | null | undefined; onClose(): void; template?: RoutineTemplate | null }) {
   const { people } = useApp();
   const { act } = useActions();
   const [f, setF] = useState<any>({});
@@ -140,10 +142,11 @@ export function RoutineForm({ routine, onClose }: { routine: L.Routine | null | 
 
   useEffect(() => {
     if (routine === undefined) return;
-    setF({ name: routine?.name ?? '', emoji: routine?.emoji ?? '☀️', kind: routine?.kind ?? 'morning', points: routine?.points ?? 3, assignees: routine?.assignees ?? [], active: routine?.active ?? true });
-    setSteps(routine ? routine.steps.map(s => ({ ...s })) : [{ text: '', emoji: '', days: [] }]);
+    const from = routine ?? template;
+    setF({ name: from?.name ?? '', emoji: from?.emoji ?? '☀️', kind: from?.kind ?? 'morning', points: from?.points ?? 3, assignees: routine?.assignees ?? [], active: routine?.active ?? true });
+    setSteps(routine ? routine.steps.map(s => ({ ...s })) : template ? template.steps.map(s => ({ text: s.text, emoji: s.emoji, days: s.days ?? [] })) : [{ text: '', emoji: '', days: [] }]);
     setOpen(null);
-  }, [routine]);
+  }, [routine, template]);
   if (routine === undefined) return null;
 
   const upd = (i: number, patch: Partial<StepDraft>) => setSteps(s => s.map((x, j) => (j === i ? { ...x, ...patch } : x)));

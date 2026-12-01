@@ -1,9 +1,10 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import type * as React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/theme';
+import { useWide } from '@/theme/layout';
 
 type BottomTabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0];
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
@@ -19,8 +20,11 @@ const TABS: { name: string; label: string; icon: IconName }[] = [
 function Bar({ state, navigateToTab }: BottomTabBarProps) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const short = height < 500; // a phone on its side: a slimmer menu, with the words beside the icons
+  const side = Math.max(10 + Math.max(insets.left, insets.right), (width - 640) / 2);
   return (
-    <View style={[styles.bar, { backgroundColor: t.nav, borderColor: t.border, marginBottom: 10 + insets.bottom }]}>
+    <View style={[styles.bar, short && styles.barShort, { backgroundColor: t.nav, borderColor: t.border, marginHorizontal: side, marginBottom: (short ? 4 : 10) + insets.bottom }]}>
       {state.routes.map((route, i) => {
         const tab = TABS.find(x => x.name === route.name);
         if (!tab) return null;
@@ -28,8 +32,8 @@ function Bar({ state, navigateToTab }: BottomTabBarProps) {
         return (
           <Pressable key={route.key} accessibilityRole="tab" accessibilityLabel={tab.label} accessibilityState={{ selected: on }}
             onPress={() => { if (!on) navigateToTab(route.key); }}
-            style={styles.item}>
-            <View style={[styles.tile, { backgroundColor: on ? t.accent : t.surface2 }]}>
+            style={[styles.item, short && styles.itemShort]}>
+            <View style={[styles.tile, short && styles.tileShort, { backgroundColor: on ? t.accent : t.surface2 }]}>
               <MaterialCommunityIcons name={tab.icon} size={24} color={on ? t.accentInk : t.muted} />
             </View>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.15}
@@ -42,15 +46,19 @@ function Bar({ state, navigateToTab }: BottomTabBarProps) {
 }
 
 export default function TabLayout() {
+  const wide = useWide(); // on a tablet the side menu takes the bottom menu's place
   return (
-    <Tabs tabBar={props => <Bar {...props} />} screenOptions={{ headerShown: false }}>
+    <Tabs tabBar={props => (wide ? null : <Bar {...props} />)} screenOptions={{ headerShown: false }}>
       {TABS.map(t => <Tabs.Screen key={t.name} name={t.name} />)}
     </Tabs>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', justifyContent: 'space-around', marginHorizontal: 10, marginTop: 6, paddingTop: 10, paddingBottom: 9, paddingHorizontal: 6, borderRadius: 28, borderWidth: StyleSheet.hairlineWidth },
+  bar: { flexDirection: 'row', justifyContent: 'space-around', marginTop: 6, paddingTop: 10, paddingBottom: 9, paddingHorizontal: 6, borderRadius: 28, borderWidth: StyleSheet.hairlineWidth },
   item: { flex: 1, alignItems: 'center', gap: 5, paddingHorizontal: 2 },
   tile: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  barShort: { marginTop: 2, paddingTop: 5, paddingBottom: 5 },
+  itemShort: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
+  tileShort: { width: 34, height: 34, borderRadius: 11 },
 });

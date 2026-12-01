@@ -33,7 +33,7 @@ export function KidsSetup() {
             <Card style={{ gap: 12 }}>
               <Label>Whose screen?</Label>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {children.map(c => <Chip key={c.id} label={`${c.emoji} ${displayName(c)}`} on={childId === c.id} color={c.color} onPress={() => setChildId(c.id)} />)}
+                {children.map(c => <Chip key={c.id} label={displayName(c)} person={c} on={childId === c.id} color={c.color} onPress={() => setChildId(c.id)} />)}
               </View>
               <Label>Look</Label>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
