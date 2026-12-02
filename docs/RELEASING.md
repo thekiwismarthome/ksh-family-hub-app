@@ -15,9 +15,9 @@ a different key can only be installed over this one after uninstalling it (which
 ## Publishing an update the app can find
 
 The app looks for releases in this repository, **thekiwismarthome/ksh-family-hub-app**. It offers the highest release that is not
-a draft or pre-release, has a tag like `v0.7.0`, and has an `.apk` file. Commit and push first: the release is tagged on that commit.
+a draft or pre-release, has a tag like `v2026.12.1`, and has an `.apk` file. Commit and push first: the release is tagged on that commit.
 
-1. Raise `version` (also in `package.json`) and `android.versionCode` in `app.json`.
+1. Raise `version` (also in `package.json`) and `android.versionCode` in `app.json`. Versions follow the date, as the hub's do: **YEAR.MONTH.RELEASE** (2026.12.1, 2026.12.2, then 2027.1.1), and the release number starts again at 1 each month.
 2. Build the APK with `tools/build_release.sh`, **signed with the same key as the copies already installed**: Android refuses an update signed with another.
 3. `tools/publish_release.sh notes.md` uploads it. Write the notes for the people who use the app; the first few lines show in it.
 

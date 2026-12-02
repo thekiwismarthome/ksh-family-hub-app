@@ -28,3 +28,21 @@ test('a file that is not from the downloads repository is never offered', () => 
   const elsewhere = release('0.8.0', { assets: [{ name: 'app.apk', size: 1, browser_download_url: 'https://example.com/app.apk' }] });
   assert.equal(latestRelease([elsewhere]), null);
 });
+
+test('each new version is announced once', async () => {
+  const { worthTellingAbout } = await import('../src/core/update.ts');
+  const r = updateFor('0.7.0', [release('0.7.2')]);
+  assert.equal(worthTellingAbout(null, null), null);
+  assert.equal(worthTellingAbout(r, null)?.version, '0.7.2');
+  assert.equal(worthTellingAbout(r, '0.7.1')?.version, '0.7.2');
+  assert.equal(worthTellingAbout(r, '0.7.2'), null);
+  assert.equal(worthTellingAbout(r, '0.8.0'), null);
+});
+
+test('date-style versions are newer than the older 0.x ones, and compare number by number', () => {
+  assert.equal(isNewer('2026.12.1', '0.7.2'), true);
+  assert.equal(isNewer('2026.12.2', '2026.12.1'), true);
+  assert.equal(isNewer('2027.1.1', '2026.12.9'), true);
+  assert.equal(isNewer('2026.12.1', '2026.12.1'), false);
+  assert.equal(updateFor('0.7.1', [release('2026.12.1')])?.version, '2026.12.1');
+});

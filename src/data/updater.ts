@@ -25,6 +25,8 @@ const set = (patch: Partial<UpdateState>) => { state = { ...state, ...patch }; l
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 
 export const useUpdate = (): UpdateState => useSyncExternalStore(subscribe, () => state);
+/** For code outside a screen: has the app just heard that it is the newest? */
+export const updateIsCurrent = (): boolean => state.phase === 'current';
 
 /** Look for a newer release. Unless asked for by the person (`asked`), it stays quiet about failures and looks only now and then. */
 export async function checkForUpdate(asked = false): Promise<void> {

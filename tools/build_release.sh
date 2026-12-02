@@ -10,5 +10,6 @@ source "$env_file"
 export JAVA_HOME="${JAVA_HOME:-/snap/android-studio/current/jbr}" ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 npx expo prebuild --platform android --no-install
 cd android
-./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+# KSH_ARCH=x86_64 builds a copy for the Android emulator; the default is for phones and tablets
+./gradlew assembleRelease -PreactNativeArchitectures="${KSH_ARCH:-arm64-v8a}"
 ./gradlew --stop

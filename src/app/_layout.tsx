@@ -13,7 +13,8 @@ import { Rail } from '@/components/rail';
 import { ShellButtons } from '@/components/shell-buttons';
 import { HeaderExtras } from '@/components/ui';
 import { useWide } from '@/theme/layout';
-import { checkForUpdate } from '@/data/updater';
+import { checkForUpdate, updateIsCurrent } from '@/data/updater';
+import { clearUpdateNotices, watchForUpdates } from '@/data/update-notice';
 import { KidsView } from '@/screens/kids';
 import { useKidsStyle } from '@/screens/kids/use-kids-style';
 import { ThemeProvider, useTheme } from '@/theme/theme';
@@ -41,6 +42,7 @@ function NotificationRouter() {
     const screen = (last.notification.request.content.data as { screen?: string } | undefined)?.screen;
     if (screen === 'calendar') router.push('/calendar');
     else if (screen === 'chores') router.push('/(tabs)/chores');
+    else if (screen === 'update') router.dismissAll();
   }, [last, router]);
   return null;
 }
@@ -48,7 +50,8 @@ function NotificationRouter() {
 /** Looks for a newer version when the app opens, and now and then when it comes back. */
 function UpdateWatch() {
   useEffect(() => {
-    void checkForUpdate();
+    void watchForUpdates();
+    void checkForUpdate().then(() => { if (updateIsCurrent()) void clearUpdateNotices(); });
     const sub = AppState.addEventListener('change', s => { if (s === 'active') void checkForUpdate(); });
     return () => sub.remove();
   }, []);

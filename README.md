@@ -10,7 +10,9 @@ Built with React Native and Expo. The family's data lives in SQLite on the phone
 
 Download the `.apk` from the [latest release](https://github.com/thekiwismarthome/ksh-family-hub-app/releases/latest) on an Android
 phone or tablet (64-bit) and open it. Android asks you to allow installing from your browser; Samsung's Auto Blocker has to be off.
-After that the app tells you when there is a newer version and installs it for you.
+After that the app tells you when there is a newer version (with a quiet notification if you have not opened it for a while) and installs it for you.
+
+To connect it to Home Assistant, open the hub's Settings in Home Assistant, press **Show QR code** under *Phone and tablet app*, and scan it from the app's Home Assistant screen. Signing in with a username and password, or pasting an access token, also work.
 
 ## Status
 

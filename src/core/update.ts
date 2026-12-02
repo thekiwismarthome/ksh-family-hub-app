@@ -39,3 +39,9 @@ export function updateFor(current: string, releases: unknown): Release | null {
   const latest = latestRelease(releases);
   return latest && isNewer(latest.version, current) ? latest : null;
 }
+
+/** The release to tell the person about with a notification: a newer one than they were last told of, so each version is announced once. */
+export function worthTellingAbout(release: Release | null, lastTold: string | null): Release | null {
+  if (!release) return null;
+  return !lastTold || isNewer(release.version, lastTold) ? release : null;
+}

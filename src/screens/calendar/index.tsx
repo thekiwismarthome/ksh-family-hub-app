@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Body, Button, Card, Faces, Screen, Segmented, Title, Toggle } from '@/components/ui';
+import { Body, Button, Card, Faces, Screen, Segmented, Title } from '@/components/ui';
 import { WhoButton, WhoSheet } from '@/components/who-sheet';
 import type { CalEvent, Occurrence } from '@/core/calendar-logic';
 import { CATEGORY_COLOURS, WEEKDAYS, addMonths, agenda, dayEntries, monthGrid, monthMarks, monthTitle, spanText, timeText, type Entry } from '@/core/calendar-view';
@@ -11,7 +11,7 @@ import { useApp } from '@/data/app-context';
 import { useTheme } from '@/theme/theme';
 import { useCalendarActions } from './actions';
 import { EventDetail, EventForm } from './forms';
-import { HaCalendarsCard, HaDetail, haKey } from './other';
+import { CalendarSettingsButton, HaDetail, haKey } from './other';
 import { HA_COLOUR, type HaEvent } from '@/core/ha-calendar';
 
 type View_ = 'month' | 'agenda';
@@ -21,7 +21,7 @@ export function CalendarScreen() {
   const router = useRouter();
   const { calendarData, choresData, people, person, today, haEvents } = useApp();
   const [other, setOther] = useState<HaEvent | null>(null);
-  const { isAdult, setShowChores } = useCalendarActions();
+  const { isAdult } = useCalendarActions();
   const [view, setView] = useState<View_>('month');
   const [selected, setSelected] = useState(today);
   const [month, setMonth] = useState(firstOfMonth(today));
@@ -86,7 +86,7 @@ export function CalendarScreen() {
   };
 
   return (
-    <Screen title="Calendar" back={() => router.back()} right={<WhoButton onPress={() => setWho(true)} />}>
+    <Screen title="Calendar" back={() => router.back()} right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><CalendarSettingsButton /><WhoButton onPress={() => setWho(true)} /></View>}>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 28 }} keyboardShouldPersistTaps="handled">
         <Segmented<View_> value={view} onChange={setView} options={[{ id: 'month', label: 'Month' }, { id: 'agenda', label: 'Coming up' }]} />
 
@@ -146,12 +146,6 @@ export function CalendarScreen() {
           </>
         )}
 
-        {isAdult ? (
-          <Card>
-            <Toggle label="Show chores on the calendar" hint="Chores due each day appear under the events" value={calendarData.settings.show_chores} onChange={setShowChores} />
-          </Card>
-        ) : null}
-        <HaCalendarsCard />
       </ScrollView>
       <HaDetail event={other} onClose={() => setOther(null)} />
       <EventForm event={form} day={selected} onClose={() => setForm(undefined)} />

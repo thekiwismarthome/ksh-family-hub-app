@@ -1,6 +1,7 @@
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
-import { Body, Button, Card, Sheet, Title, Toggle } from '@/components/ui';
+import { Pressable, Text, View } from 'react-native';
+import { Body, Button, Sheet, Title, Toggle } from '@/components/ui';
 import { dayLabel } from '@/core/chores-view';
 import { timeText } from '@/core/calendar-view';
 import { HA_COLOUR, type HaEvent } from '@/core/ha-calendar';
@@ -27,30 +28,40 @@ export function HaDetail({ event, onClose }: { event: HaEvent | null; onClose():
   );
 }
 
-/** For grown-ups: which of Home Assistant's calendars show next to the family's own. Shared with the hub. */
-export function HaCalendarsCard() {
+/**
+ * The cog at the top of the calendar, for grown-ups: show chores on the calendar, and which of Home Assistant's other
+ * calendars show next to the family's own. The choice of calendars is shared with the hub.
+ */
+export function CalendarSettingsButton() {
+  const t = useTheme();
   const { calendarData, haCalendars, sync } = useApp();
-  const { isAdult, setCalendars } = useCalendarActions();
+  const { isAdult, setCalendars, setShowChores } = useCalendarActions();
   const picked = calendarData.settings.ha_calendars;
   const [open, setOpen] = useState(false);
-  if (!isAdult || !sync.config.enabled) return null;
+  if (!isAdult) return null;
   const toggle = async (entity: string, on: boolean) => {
     await setCalendars(on ? [...picked, entity] : picked.filter(e => e !== entity));
     void sync.refreshCalendars();
   };
-  const names = picked.map(e => haCalendars.find(c => c.entity === e)?.name ?? e);
   return (
-    <Card style={{ gap: 8 }}>
-      <Title>Home Assistant calendars</Title>
-      <Body muted style={{ fontSize: 13 }}>{names.length ? `Showing ${names.join(', ')}.` : 'Show holidays, school or other calendars here too.'}</Body>
-      <Button kind="quiet" label="Choose calendars" onPress={() => setOpen(true)} style={{ paddingVertical: 8 }} />
-      <Sheet visible={open} onClose={() => setOpen(false)} title="Home Assistant calendars" full>
-        <Body muted>The choice is shared with the hub.</Body>
-        {haCalendars.map(c => <Toggle key={c.entity} label={c.name} hint={c.entity} value={picked.includes(c.entity)} onChange={on => { void toggle(c.entity, on); }} />)}
-        {!haCalendars.length ? <Body muted>No calendars have arrived from Home Assistant yet. They appear after the next sync.</Body> : null}
+    <>
+      <Pressable accessibilityRole="button" accessibilityLabel="Calendar settings" onPress={() => setOpen(true)} hitSlop={6}
+        style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+        <MaterialCommunityIcons name="cog-outline" size={24} color={t.muted} />
+      </Pressable>
+      <Sheet visible={open} onClose={() => setOpen(false)} title="Calendar settings" full>
+        <Toggle label="Show chores on the calendar" hint="Chores due each day appear with the events" value={calendarData.settings.show_chores} onChange={setShowChores} />
+        {sync.config.enabled ? (
+          <>
+            <Title>Home Assistant calendars</Title>
+            <Body muted>Show holidays, school or other calendars here too. The choice is shared with the hub.</Body>
+            {haCalendars.map(c => <Toggle key={c.entity} label={c.name} hint={c.entity} value={picked.includes(c.entity)} onChange={on => { void toggle(c.entity, on); }} />)}
+            {!haCalendars.length ? <Body muted>No calendars have arrived from Home Assistant yet. They appear after the next sync.</Body> : null}
+          </>
+        ) : null}
         <Button label="Done" onPress={() => setOpen(false)} />
       </Sheet>
-    </Card>
+    </>
   );
 }
 

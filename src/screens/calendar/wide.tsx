@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
-import { Avatar, Body, Button, Card, Chip, Faces, Screen, Segmented, Title, Toggle } from '@/components/ui';
+import { Avatar, Body, Button, Card, Chip, Faces, Screen, Segmented, Title } from '@/components/ui';
 import { WhoButton, WhoSheet } from '@/components/who-sheet';
 import type { CalEvent, Occurrence } from '@/core/calendar-logic';
 import { CATEGORY_COLOURS, WEEKDAYS, addMonths, agenda, dayEntries, forPerson, monthGrid, monthTitle, spanText, timeText, weekTitle, type Entry } from '@/core/calendar-view';
@@ -12,7 +12,7 @@ import { useApp } from '@/data/app-context';
 import { useTheme } from '@/theme/theme';
 import { useCalendarActions } from './actions';
 import { EventDetail, EventForm } from './forms';
-import { HaCalendarsCard, HaDetail, haKey } from './other';
+import { CalendarSettingsButton, HaDetail, haKey } from './other';
 import { HA_COLOUR, type HaEvent } from '@/core/ha-calendar';
 
 type Mode = 'month' | 'week' | 'day' | 'agenda';
@@ -24,7 +24,7 @@ export function WideCalendar() {
   const { width } = useWindowDimensions();
   const { calendarData, choresData, people, person, today, haEvents } = useApp();
   const [other, setOther] = useState<HaEvent | null>(null);
-  const { isAdult, setShowChores } = useCalendarActions();
+  const { isAdult } = useCalendarActions();
   const [mode, setMode] = useState<Mode>('month');
   const [selected, setSelected] = useState(today);
   const [only, setOnly] = useState<string | null>(null);
@@ -147,6 +147,7 @@ export function WideCalendar() {
           ) : null}
           <View style={{ flex: 1 }} />
           {isAdult ? <Button label="+ Add" onPress={() => setForm(null)} style={{ paddingVertical: 10 }} /> : null}
+          <CalendarSettingsButton />
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -199,12 +200,6 @@ export function WideCalendar() {
             <Body muted style={{ fontSize: 12 }}>Showing one person's things, and those for everyone.</Body>
           </View>
         ) : null}
-        {isAdult ? (
-          <Card>
-            <Toggle label="Show chores on the calendar" hint="Chores due each day appear with the events" value={calendarData.settings.show_chores} onChange={setShowChores} />
-          </Card>
-        ) : null}
-        <HaCalendarsCard />
       </ScrollView>
       <HaDetail event={other} onClose={() => setOther(null)} />
       <EventForm event={form} day={selected} onClose={() => setForm(undefined)} />

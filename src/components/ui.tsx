@@ -1,5 +1,5 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Animated, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSegments } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -123,7 +123,12 @@ export function Screen({ title, children, right, back, max = 840 }: { title: str
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top, paddingBottom: inTabs && !wide ? 0 : insets.bottom, paddingLeft: railed ? 0 : insets.left, paddingRight: insets.right }}>
       <View style={[styles.topbar, railed ? styles.topbarWide : column]}>
-        {showBack ? <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} hitSlop={12}><Text style={{ color: t.text, fontSize: 26 }}>‹</Text></Pressable> : null}
+        {showBack ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} hitSlop={8}
+            style={({ pressed }) => ({ width: 48, height: 48, marginLeft: -8, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? t.surface2 : 'transparent' })}>
+            <MaterialCommunityIcons name="chevron-left" size={34} color={t.text} />
+          </Pressable>
+        ) : null}
         <Text accessibilityRole="header" style={[styles.pageTitle, railed && styles.pageTitleWide, { color: t.text }]} numberOfLines={1}>{title}</Text>
         {right}
         {railed ? extras : null}
@@ -151,20 +156,44 @@ const styles = StyleSheet.create({
 
 // ---- more shared pieces ------------------------------------------------------------------------------------------------
 
-/** A panel that slides up over the page. */
+/**
+ * A panel that slides up over the page. It closes with the × at its top, by pulling its top edge down, by tapping the
+ * dimmed page above it, or with the phone's back button.
+ */
 export function Sheet({ visible, onClose, children, title, full }: { visible: boolean; onClose(): void; children: ReactNode; title?: string; full?: boolean }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const [drag] = useState(() => new Animated.Value(0));
+  const closer = useRef(onClose);
+  useEffect(() => { closer.current = onClose; }, [onClose]);
+  const pull = useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dy) > 4,
+    onPanResponderMove: (_e, g) => drag.setValue(Math.max(0, g.dy)),
+    onPanResponderRelease: (_e, g) => {
+      if (g.dy > 70 || g.vy > 0.9) { drag.setValue(0); closer.current(); } else Animated.spring(drag, { toValue: 0, useNativeDriver: true }).start();
+    },
+    onPanResponderTerminate: () => Animated.spring(drag, { toValue: 0, useNativeDriver: true }).start(),
+  }), [drag, closer]);
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' }}>
-        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" />
-        <View style={[sheetColumn, { backgroundColor: t.sheet, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: full ? '94%' : '90%', paddingBottom: insets.bottom + 8 }]}>
-          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ padding: 20, gap: 16 }}>
-            {title ? <Title>{title}</Title> : null}
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+        <Animated.View style={[sheetColumn, { backgroundColor: t.sheet, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: full ? '94%' : '90%', paddingBottom: insets.bottom + 8, transform: [{ translateY: drag }] }]}>
+          <View {...pull.panHandlers} style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 4 }}>
+            <View accessible={false} style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: t.border, marginBottom: 6 }} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
+              <View style={{ flex: 1 }}>{title ? <Title>{title}</Title> : null}</View>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={8}
+                style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+                <MaterialCommunityIcons name="close" size={22} color={t.text} />
+              </Pressable>
+            </View>
+          </View>
+          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 20, gap: 16 }}>
             {children}
           </ScrollView>
-        </View>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );

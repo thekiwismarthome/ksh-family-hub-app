@@ -2,7 +2,7 @@
   "expo": {
     "name": "KSH Family Hub",
     "slug": "ksh-family-hub-app",
-    "version": "0.7.1",
+    "version": "2026.12.1",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "kshfamilyhub",
@@ -16,7 +16,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "nz.kiwismarthome.familyhub",
-      "versionCode": 8,
+      "versionCode": 9,
       "permissions": [
         "android.permission.USE_EXACT_ALARM",
         "android.permission.REQUEST_INSTALL_PACKAGES"
@@ -30,6 +30,14 @@
           "backgroundColor": "#101928",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 180
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Scan the QR code from Home Assistant to connect the app.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ],
       "expo-sqlite",
@@ -77,7 +85,8 @@
         }
       ],
       "./plugins/with-release-signing",
-      "./plugins/with-clean-paths"
+      "./plugins/with-clean-paths",
+      "expo-background-task"
     ],
     "experiments": {
       "typedRoutes": true,

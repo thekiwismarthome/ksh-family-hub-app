@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, Text, View } from 'react-native';
+import { Alert, Platform, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { QrScanner } from '@/components/qr-scanner';
 import { Body, Button, Card, Field, Label, Screen, Segmented, Title } from '@/components/ui';
+import { LoginError, sendCode, signIn, tokenFor, type Step } from '@/core/ha-login';
+import { baseUrl } from '@/core/ha-socket';
+import { namedAddresses, parsePairing, redeem } from '@/core/pairing';
 import { addressWarning, ago } from '@/core/sync-address';
 import type { Address, FirstSync } from '@/core/sync-service';
 import { useApp } from '@/data/app-context';
@@ -19,6 +23,14 @@ const FIRST: { id: FirstSync; label: string; what: string }[] = [
   { id: 'phone', label: "Use this phone's", what: "Replace what Home Assistant has with what is on this phone. Best if Home Assistant is new and empty." },
 ];
 
+type Way = 'qr' | 'signin' | 'token';
+
+/** What the device is called in Home Assistant's list of access tokens, e.g. "samsung SM-X200". */
+function deviceName(): string {
+  const c = (Platform.constants ?? {}) as { Brand?: string; Model?: string };
+  return [c.Brand, c.Model].filter(Boolean).join(' ').slice(0, 40) || 'Android device';
+}
+
 export function HomeAssistantScreen() {
   const t = useTheme();
   const router = useRouter();
@@ -30,6 +42,13 @@ export function HomeAssistantScreen() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [editing, setEditing] = useState(false);
+  const [way, setWay] = useState<Way>('qr');
+  const [signAddress, setSignAddress] = useState('');
+  const [user, setUser] = useState('');
+  const [password, setPassword] = useState('');
+  const [mfa, setMfa] = useState<{ flowId: string; hint: string; address: string } | null>(null);
+  const [mfaCode, setMfaCode] = useState('');
+  const [scanning, setScanning] = useState(false);
 
   useEffect(() => {
     setSlots(SLOTS.map(s => cfg.addresses.find(a => a.name === s.name)?.url ?? ''));
@@ -47,6 +66,53 @@ export function HomeAssistantScreen() {
       const r = await sync.test(addresses(), token.trim());
       setResult({ ok: true, text: `Connected through ${r.via}. Home Assistant has: ${r.docs.join(', ')}.` });
     } catch (e) { setResult({ ok: false, text: e instanceof Error ? e.message : 'Could not connect' }); }
+    finally { setBusy(false); }
+  };
+
+  /** Check the token works, keep it, and do the first sync. Shared by all three ways of connecting. */
+  const finish = async (list: Address[], accessToken: string) => {
+    await sync.test(list, accessToken);
+    await sync.enable(list, accessToken, first);
+    setToken(''); setPassword(''); setMfa(null); setMfaCode('');
+    await sync.syncNow();
+    setResult({ ok: sync.status.phase === 'idle', text: sync.status.phase === 'idle' ? 'Connected. Your family data is now kept in step.' : sync.status.message ?? 'Connected, but the first sync did not finish.' });
+  };
+  const fail = (e: unknown) => setResult({ ok: false, text: e instanceof Error ? e.message : 'Could not connect' });
+
+  const scanned = async (text: string) => {
+    const pairing = parsePairing(text);
+    if (!pairing) { setResult({ ok: false, text: 'That QR code is not from the KSH Family Hub. Use the one on the hub’s settings page in Home Assistant.' }); setScanning(false); return; }
+    setScanning(false); setBusy(true); setResult(null);
+    try {
+      const { token: got } = await redeem(pairing, deviceName(), fetch);
+      await finish(namedAddresses(pairing.addresses), got);
+    } catch (e) { fail(e); }
+    finally { setBusy(false); }
+  };
+
+  const afterStep = async (step: Step, address: string, list: Address[]) => {
+    if (step.kind === 'done') {
+      const got = await tokenFor(address, step.code, deviceName(), fetch, url => new WebSocket(url) as any);
+      await finish(list, got);
+    } else if (step.kind === 'mfa') { setMfa({ flowId: step.flowId, hint: step.hint, address }); setResult(null); }
+    else setResult({ ok: false, text: step.message });
+  };
+
+  const signInNow = async () => {
+    const url = baseUrl(signAddress);
+    if (!url) return setResult({ ok: false, text: 'Type the address of Home Assistant, such as http://homeassistant.local:8123.' });
+    if (!user.trim() || !password) return setResult({ ok: false, text: 'Type your Home Assistant username and password.' });
+    setBusy(true); setResult(null);
+    try { await afterStep(await signIn(url, user.trim(), password, fetch), url, namedAddresses([url])); }
+    catch (e) { fail(e); }
+    finally { setBusy(false); }
+  };
+
+  const sendMfa = async () => {
+    if (!mfa || !mfaCode.trim()) return;
+    setBusy(true); setResult(null);
+    try { await afterStep(await sendCode(mfa.address, mfa.flowId, mfaCode, fetch), mfa.address, namedAddresses([mfa.address])); }
+    catch (e) { fail(e); if (e instanceof LoginError && e.code === 'login_expired') setMfa(null); }
     finally { setBusy(false); }
   };
 
@@ -122,11 +188,40 @@ export function HomeAssistantScreen() {
           <>
             <Card style={{ gap: 12 }}>
               <Title>Connect</Title>
-              {addressFields}
-              <View style={{ gap: 6 }}>
-                <Field label="Access token" value={token} onChangeText={setToken} placeholder="Paste it here" secureTextEntry autoCapitalize="none" autoCorrect={false} />
-                <Body muted>In Home Assistant: your profile (bottom left) → Security → Long-lived access tokens → Create token. It must be made by an administrator. The token is kept in this phone's protected storage.</Body>
-              </View>
+              <Segmented<Way> value={way} onChange={w => { setWay(w); setResult(null); setMfa(null); }} options={[
+                { id: 'qr', label: 'QR code', icon: 'qrcode-scan' }, { id: 'signin', label: 'Sign in', icon: 'account-key-outline' }, { id: 'token', label: 'Token', icon: 'key-outline' }]} />
+              {way === 'qr' ? (
+                <>
+                  <Body muted>In Home Assistant open KSH Family Hub, go to Settings, and under “Phone and tablet app” press <Text style={{ fontWeight: '800' }}>Show QR code</Text>. Then scan it here. Nothing is typed, and no password is used.</Body>
+                  <Button label={busy ? 'Connecting…' : 'Scan the QR code'} onPress={() => { setResult(null); setScanning(true); }} disabled={busy} />
+                </>
+              ) : way === 'signin' ? (
+                <>
+                  {mfa ? (
+                    <>
+                      <Field label={`Code from your ${mfa.hint}`} value={mfaCode} onChangeText={setMfaCode} keyboardType="number-pad" autoCapitalize="none" autoCorrect={false} maxLength={8} onSubmitEditing={sendMfa} />
+                      <Button label={busy ? 'Checking…' : 'Send code'} onPress={sendMfa} disabled={busy || !mfaCode.trim()} />
+                    </>
+                  ) : (
+                    <>
+                      <Field label="Home Assistant address" value={signAddress} onChangeText={setSignAddress} placeholder="http://homeassistant.local:8123" autoCapitalize="none" autoCorrect={false} keyboardType="url" />
+                      {addressWarning(signAddress) ? <Text style={{ color: '#F5A524', fontSize: 12 }}>{addressWarning(signAddress)}</Text> : null}
+                      <Field label="Home Assistant username" value={user} onChangeText={setUser} autoCapitalize="none" autoCorrect={false} textContentType="username" autoComplete="username" />
+                      <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} textContentType="password" autoComplete="current-password" onSubmitEditing={signInNow} />
+                      <Body muted>Your password is sent to Home Assistant once and is not kept. You can add the other addresses (away from home, VPN) once connected. The app then gets an access token of its own, listed in your Home Assistant profile under Security, where you can delete it to disconnect this device. It must be an administrator’s login.</Body>
+                      <Button label={busy ? 'Signing in…' : 'Sign in'} onPress={signInNow} disabled={busy} />
+                    </>
+                  )}
+                </>
+              ) : (
+                <>
+                  {addressFields}
+                  <View style={{ gap: 6 }}>
+                    <Field label="Access token" value={token} onChangeText={setToken} placeholder="Paste it here" secureTextEntry autoCapitalize="none" autoCorrect={false} />
+                    <Body muted>In Home Assistant: your profile (bottom left) → Security → Long-lived access tokens → Create token. It must be made by an administrator. The token is kept in this phone's protected storage.</Body>
+                  </View>
+                </>
+              )}
             </Card>
             <Card style={{ gap: 10 }}>
               <Title>The first time</Title>
@@ -135,10 +230,12 @@ export function HomeAssistantScreen() {
               <Body muted>{FIRST.find(f => f.id === first)!.what}</Body>
             </Card>
             {result ? <Text style={{ color: result.ok ? '#2FBF71' : '#F0555B', fontWeight: '700' }}>{result.text}</Text> : null}
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Button kind="quiet" label="Test" onPress={test} disabled={busy || !token.trim()} style={{ flex: 1 }} />
-              <Button label={busy ? 'Connecting…' : 'Connect'} onPress={connect} disabled={busy} style={{ flex: 1 }} />
-            </View>
+            {way === 'token' ? (
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <Button kind="quiet" label="Test" onPress={test} disabled={busy || !token.trim()} style={{ flex: 1 }} />
+                <Button label={busy ? 'Connecting…' : 'Connect'} onPress={connect} disabled={busy} style={{ flex: 1 }} />
+              </View>
+            ) : null}
           </>
         ) : (
           <>
@@ -169,6 +266,7 @@ export function HomeAssistantScreen() {
           </>
         )}
       </ScrollView>
+      <QrScanner visible={scanning} onClose={() => setScanning(false)} onCode={t => { void scanned(t); }} hint="Point the camera at the QR code in the hub" />
     </Screen>
   );
 }
