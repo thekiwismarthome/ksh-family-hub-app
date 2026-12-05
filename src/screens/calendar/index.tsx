@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Body, Button, Card, Faces, Screen, Segmented, Title } from '@/components/ui';
 import { WhoButton, WhoSheet } from '@/components/who-sheet';
@@ -13,6 +13,7 @@ import { useCalendarActions } from './actions';
 import { EventDetail, EventForm } from './forms';
 import { CalendarSettingsButton, HaDetail, haKey } from './other';
 import { HA_COLOUR, type HaEvent } from '@/core/ha-calendar';
+import { Text } from '@/components/text';
 
 type View_ = 'month' | 'agenda';
 

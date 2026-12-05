@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import { Animated, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Switch, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSegments } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -10,6 +10,7 @@ import { useTheme } from '@/theme/theme';
 import { useWide } from '@/theme/layout';
 import type { Person } from '@/core/people';
 import { displayName } from '@/core/people';
+import { Text, TextInput } from '@/components/text';
 
 /** On a wide screen (a tablet, or a phone on its side) pages and panels stay a readable width, in the middle. */
 export const column = { width: '100%', maxWidth: 840, alignSelf: 'center' } as const;

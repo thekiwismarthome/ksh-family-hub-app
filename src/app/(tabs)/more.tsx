@@ -1,8 +1,9 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { Card, Screen } from '@/components/ui';
 import { useTheme } from '@/theme/theme';
+import { Text } from '@/components/text';
 
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 const ITEMS: { label: string; hint: string; icon: IconName; href: Href }[] = [

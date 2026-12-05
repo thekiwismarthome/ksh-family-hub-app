@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Body, Button, Field, Label, Sheet, Toggle } from '@/components/ui';
 import * as L from '@/core/chores-logic';
 import { dayLabel } from '@/core/chores-view';
@@ -9,6 +9,7 @@ import { useApp } from '@/data/app-context';
 import { useTheme } from '@/theme/theme';
 import { useActions } from './actions';
 import { ChoreForm, RoutineForm } from './forms';
+import { Text } from '@/components/text';
 
 /** A line to tap: a picture, a name, a few words, and an arrow or buttons. */
 function Line({ emoji, name, hint, onPress, right }: { emoji: string; name: string; hint?: string; onPress?: () => void; right?: React.ReactNode }) {

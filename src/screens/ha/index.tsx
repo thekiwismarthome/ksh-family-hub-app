@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Platform, ScrollView, Text, View } from 'react-native';
+import { Alert, Platform, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { QrScanner } from '@/components/qr-scanner';
 import { Body, Button, Card, Field, Label, Screen, Segmented, Title } from '@/components/ui';
@@ -10,6 +10,7 @@ import { addressWarning, ago } from '@/core/sync-address';
 import type { Address, FirstSync } from '@/core/sync-service';
 import { useApp } from '@/data/app-context';
 import { useTheme } from '@/theme/theme';
+import { Text } from '@/components/text';
 
 const SLOTS = [
   { name: 'Home', label: 'At home', hint: 'http://homeassistant.local:8123' },

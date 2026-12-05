@@ -1,5 +1,5 @@
 import { memo, useMemo, useState, type ReactElement } from 'react';
-import { FlatList, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { Body, Button, Card, Chip, Screen, Segmented, Title } from '@/components/ui';
@@ -13,6 +13,7 @@ import { useWide } from '@/theme/layout';
 import { useRecipeActions } from './actions';
 import { ImportSheet, RecipeForm } from './recipe-form';
 import { PlanSheet, mealLabel, type PlanTarget } from './plan-sheet';
+import { Text, TextInput } from '@/components/text';
 
 type Tab = 'recipes' | 'planner';
 const SORTS: { id: NonNullable<RecipeQuery['sort']>; label: string }[] = [{ id: 'name', label: 'A–Z' }, { id: 'newest', label: 'Newest' }, { id: 'rating', label: 'Best rated' }, { id: 'quickest', label: 'Quickest' }];

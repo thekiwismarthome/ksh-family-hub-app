@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Image, Linking, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Image, Linking, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Body, Button, Card, Screen, Segmented, Stepper, Title } from '@/components/ui';
 import { ingredientText, scaleFactor } from '@/core/recipes-logic';
@@ -9,6 +9,7 @@ import { useRecipeActions } from './actions';
 import { PlanSheet, type PlanTarget } from './plan-sheet';
 import { RecipeForm } from './recipe-form';
 import { timeLabel } from './index';
+import { Text } from '@/components/text';
 
 type Tab = 'ingredients' | 'method' | 'notes';
 

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { Body, Button, Chip, Field, Label, Sheet, Stepper } from '@/components/ui';
 import { ingredientsToText, parseIngredients, parseSteps, type Recipe } from '@/core/recipes-logic';
 import { fetchRecipe } from '@/data/web-import';
 import { useRecipeActions } from './actions';
+import { Text } from '@/components/text';
 
 const COURSES = ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Dessert'];
 

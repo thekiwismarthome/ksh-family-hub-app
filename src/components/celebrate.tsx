@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { useTheme } from '@/theme/theme';
+import { Text } from '@/components/text';
 
 // A short burst when something is finished. Each person can choose their own style (or switch it off).
 const STYLES: Record<string, string[]> = {

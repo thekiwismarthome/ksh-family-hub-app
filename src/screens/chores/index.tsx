@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Body, Button, Card, Chip, Screen, Segmented, Title } from '@/components/ui';
 import { WhoButton, WhoSheet } from '@/components/who-sheet';
@@ -11,6 +11,7 @@ import { ChoreListTab } from './list';
 import { PointsTab } from './points';
 import { RoutinesTab } from './routines';
 import { TodayTab } from './today';
+import { Text } from '@/components/text';
 
 type Tab = 'today' | 'chores' | 'routines' | 'points';
 

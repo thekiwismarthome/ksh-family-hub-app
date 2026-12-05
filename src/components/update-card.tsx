@@ -1,7 +1,8 @@
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { Body, Button, Card, Title } from '@/components/ui';
 import { APP_VERSION, checkForUpdate, installUpdate, useUpdate } from '@/data/updater';
 import { useTheme } from '@/theme/theme';
+import { Text } from '@/components/text';
 
 /** "A new version is here", with the button that installs it. With `always` (in Settings) it also shows the version and a check button. */
 export function UpdateCard({ always }: { always?: boolean }) {

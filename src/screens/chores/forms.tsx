@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { Body, Button, Chip, Field, Label, Sheet, Stepper, Toggle } from '@/components/ui';
 import { EmojiPicker } from '@/components/emoji-picker';
 import * as L from '@/core/chores-logic';
@@ -10,6 +10,7 @@ import { useApp } from '@/data/app-context';
 import { useTheme } from '@/theme/theme';
 import { dayLabel, formatTime } from '@/core/chores-view';
 import { money, useActions } from './actions';
+import { Text } from '@/components/text';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 

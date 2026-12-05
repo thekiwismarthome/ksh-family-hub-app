@@ -1,12 +1,13 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { Body, Button, Card, Chip, Label, Screen, Title } from '@/components/ui';
 import { displayName } from '@/core/people';
 import { useApp } from '@/data/app-context';
 import { useTheme } from '@/theme/theme';
 import { KIDS_STYLES, KidsView, type KidsStyle } from './index';
 import { useKidsStyle } from './use-kids-style';
+import { Text } from '@/components/text';
 
 /** Choose a child and a look, then open the kids' screen, or lock this phone or tablet to it. */
 export function KidsSetup() {

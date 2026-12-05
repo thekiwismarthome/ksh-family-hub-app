@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, ScrollView, Text, View } from 'react-native';
+import { Alert, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Avatar, Body, Button, Card, Screen, Segmented, Title } from '@/components/ui';
 import { WhoButton, WhoSheet } from '@/components/who-sheet';
@@ -13,6 +13,7 @@ import { useApp } from '@/data/app-context';
 import { useTheme } from '@/theme/theme';
 import { useFinanceActions } from './actions';
 import { MoneySheet, type Target } from './forms';
+import { Text } from '@/components/text';
 
 type Tab = 'overview' | 'history';
 

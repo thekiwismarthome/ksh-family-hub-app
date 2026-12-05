@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PinPad } from '@/components/pin-pad';
 import { Avatar, Button, column, Sheet } from '@/components/ui';
@@ -8,6 +8,7 @@ import { choreIsFor, dayView, routineCards, type RoutineCard } from '@/core/chor
 import { displayName, type Person } from '@/core/people';
 import { useApp } from '@/data/app-context';
 import { useActions } from '@/screens/chores/actions';
+import { Text } from '@/components/text';
 
 export const KIDS_STYLES = {
   galaxy: { label: 'Galaxy', bg: '#120b2e', card: '#241a57', tile: '#2f2270', accent: '#ffcf33', ink: '#1a1033', text: '#ffffff', muted: '#b9a9ff', deco: ['✨', '🪐', '⭐', '🚀'] },

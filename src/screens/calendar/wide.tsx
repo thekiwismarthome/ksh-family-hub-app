@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { Avatar, Body, Button, Card, Chip, Faces, Screen, Segmented, Title } from '@/components/ui';
 import { WhoButton, WhoSheet } from '@/components/who-sheet';
 import type { CalEvent, Occurrence } from '@/core/calendar-logic';
@@ -14,6 +14,7 @@ import { useCalendarActions } from './actions';
 import { EventDetail, EventForm } from './forms';
 import { CalendarSettingsButton, HaDetail, haKey } from './other';
 import { HA_COLOUR, type HaEvent } from '@/core/ha-calendar';
+import { Text } from '@/components/text';
 
 type Mode = 'month' | 'week' | 'day' | 'agenda';
 

@@ -1,8 +1,9 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { usePathname, useRouter, type Href } from 'expo-router';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/theme';
+import { Text } from '@/components/text';
 
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 type Item = { label: string; icon: IconName; href: Href; path: string; tab?: boolean };

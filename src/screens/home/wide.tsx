@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { Body, Button, Card, Screen, Title } from '@/components/ui';
 import { UpdateCard } from '@/components/update-card';
 import { useGoTo } from '@/components/rail';
@@ -15,6 +15,7 @@ import { listTotals } from '@/core/shopping-logic';
 import { ago } from '@/core/sync-address';
 import { useApp } from '@/data/app-context';
 import { useTheme } from '@/theme/theme';
+import { Text } from '@/components/text';
 
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 

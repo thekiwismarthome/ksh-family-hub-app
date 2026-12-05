@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { Body, Button, Chip, Faces, Field, Label, Sheet, Stepper, Toggle } from '@/components/ui';
 import { EmojiPicker } from '@/components/emoji-picker';
 import { CATEGORIES, type CalEvent, type Occurrence } from '@/core/calendar-logic';
@@ -10,6 +10,7 @@ import { displayName } from '@/core/people';
 import { useApp } from '@/data/app-context';
 import { useTheme } from '@/theme/theme';
 import { useCalendarActions } from './actions';
+import { Text } from '@/components/text';
 
 const EVENT_ICONS = ['📌', '🏫', '⚽', '🦷', '🎂', '🎉', '🏊', '🛒', '✈️', '🎭', '📚', '🏥'];
 type Repeating = 'none' | 'daily' | 'weekly' | 'custom' | 'yearly';

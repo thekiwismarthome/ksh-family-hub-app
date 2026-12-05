@@ -1,12 +1,13 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, Body, Button, Card, Chip, Field, PersonRow, Screen, Title, sheetColumn } from '@/components/ui';
 import { useApp } from '@/data/app-context';
 import { COLOURS, PeopleError, type Person, type Role } from '@/core/people';
 import { useTheme } from '@/theme/theme';
 import { choosePhoto } from '@/data/photo-picker';
+import { Text } from '@/components/text';
 
 const ROLE_LABEL: Record<Role, string> = { adult: 'Adult', child: 'Child', guest: 'Guest' };
 const QUICK_EMOJI = ['🙂', '😎', '🦊', '🦄', '🦖', '🐼', '🐯', '🐸', '🦁', '🐙', '🚀', '⚽', '🎨', '🎸', '🌈', '⭐'];

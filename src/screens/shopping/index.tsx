@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Body, Button, Card, Chip, Screen, Title } from '@/components/ui';
 import { listTotals, searchProducts, suggestions, type Item, type Product, type ShoppingList } from '@/core/shopping-logic';
@@ -8,6 +8,7 @@ import { useWide } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 import { useShoppingActions } from './actions';
 import { ItemForm, ListForm } from './forms';
+import { Text, TextInput } from '@/components/text';
 
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 

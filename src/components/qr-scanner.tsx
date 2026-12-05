@@ -1,10 +1,11 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRef } from 'react';
-import { Linking, Modal, Pressable, Text, View } from 'react-native';
+import { Linking, Modal, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Body, Button, Title } from '@/components/ui';
 import { useTheme } from '@/theme/theme';
+import { Text } from '@/components/text';
 
 /** The camera, full screen, looking for a QR code. `onCode` runs once for each code it reads; Cancel or the back button closes it. */
 export function QrScanner({ visible, onCode, onClose, hint }: { visible: boolean; onCode(text: string): void; onClose(): void; hint: string }) {

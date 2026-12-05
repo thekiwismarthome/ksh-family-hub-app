@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { Body, Button, Chip, Field, Label, Sheet } from '@/components/ui';
 import { toCents, type Account } from '@/core/finance-logic';
 import { displayName } from '@/core/people';
 import { useApp } from '@/data/app-context';
 import { useFinanceActions } from './actions';
+import { Text } from '@/components/text';
 
 export type Mode = 'in' | 'spend' | 'move';
 export type Target = { mode: Mode; personId: string } | null;

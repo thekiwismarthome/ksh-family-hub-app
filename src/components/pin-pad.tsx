@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useTheme } from '@/theme/theme';
+import { Text } from '@/components/text';
 
 /** Four dots and a number pad. Calls onSubmit with the four digits; the caller says whether they were right. */
 export function PinPad({ onSubmit, error, big }: { onSubmit(pin: string): void; error?: string | null; big?: boolean }) {

@@ -5,7 +5,7 @@ import * as NavigationBar from 'expo-navigation-bar';
 import { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { useRef } from 'react';
-import { ActivityIndicator, AppState, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider, useApp } from '@/data/app-context';
 import { CelebrationHost } from '@/components/celebrate';
@@ -18,6 +18,7 @@ import { clearUpdateNotices, watchForUpdates } from '@/data/update-notice';
 import { KidsView } from '@/screens/kids';
 import { useKidsStyle } from '@/screens/kids/use-kids-style';
 import { ThemeProvider, useTheme } from '@/theme/theme';
+import { Text } from '@/components/text';
 
 // Open on the tabs, whichever other screen happens to sort first
 export const unstable_settings = { anchor: '(tabs)' };

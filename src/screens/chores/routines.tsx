@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Avatar, Body, Button, Card, Sheet, Title } from '@/components/ui';
 import { routineCards, type RoutineCard } from '@/core/chores-view';
 import { displayName } from '@/core/people';
@@ -9,6 +9,7 @@ import { useTheme } from '@/theme/theme';
 import { RoutineForm } from './forms';
 import { useActions } from './actions';
 import { AddRoutine } from './templates';
+import { Text } from '@/components/text';
 
 export function RoutineCardView({ card, onOpen }: { card: RoutineCard; onOpen(): void }) {
   const t = useTheme();

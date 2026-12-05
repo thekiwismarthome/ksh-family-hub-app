@@ -2,7 +2,7 @@
   "expo": {
     "name": "KSH Family Hub",
     "slug": "ksh-family-hub-app",
-    "version": "2026.12.1",
+    "version": "2026.12.2",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "kshfamilyhub",
@@ -16,7 +16,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "nz.kiwismarthome.familyhub",
-      "versionCode": 9,
+      "versionCode": 10,
       "permissions": [
         "android.permission.USE_EXACT_ALARM",
         "android.permission.REQUEST_INSTALL_PACKAGES"
@@ -24,6 +24,48 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-font",
+        {
+          "android": {
+            "fonts": [
+              {
+                "fontFamily": "Inter",
+                "path": "./assets/fonts/Inter-4.1-Variable-Latin.ttf",
+                "fontDefinitions": [
+                  {
+                    "weight": 100
+                  },
+                  {
+                    "weight": 200
+                  },
+                  {
+                    "weight": 300
+                  },
+                  {
+                    "weight": 400
+                  },
+                  {
+                    "weight": 500
+                  },
+                  {
+                    "weight": 600
+                  },
+                  {
+                    "weight": 700
+                  },
+                  {
+                    "weight": 800
+                  },
+                  {
+                    "weight": 900
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
       [
         "expo-splash-screen",
         {

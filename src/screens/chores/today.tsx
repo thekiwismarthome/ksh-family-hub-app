@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Body, Button, Card, Faces, Title } from '@/components/ui';
 import { addDays } from '@/core/dates';
 import { dayLabel, dayView, routineCards, type Row } from '@/core/chores-view';
@@ -11,6 +11,7 @@ import { useTheme } from '@/theme/theme';
 import { ChoreForm } from './forms';
 import { AddChore, SeasonalCard } from './templates';
 import { useActions } from './actions';
+import { Text } from '@/components/text';
 
 export function TodayTab({ filter }: { filter: string | null }) {
   const t = useTheme();

@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { EMOJI, GROUPS } from '@/core/emoji-data';
 import { searchEmoji } from '@/core/emoji-search';
 import { useTheme } from '@/theme/theme';
 import { Label } from './ui';
+import { Text, TextInput } from '@/components/text';
 
 const QUICK_DEFAULT = ['✅', '🛏️', '🧹', '🍽️', '🗑️', '🐶', '📚', '🦷', '🧺', '🏊', '⚽', '🎹'];
 

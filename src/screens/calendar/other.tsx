@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Body, Button, Sheet, Title, Toggle } from '@/components/ui';
 import { dayLabel } from '@/core/chores-view';
 import { timeText } from '@/core/calendar-view';
@@ -8,6 +8,7 @@ import { HA_COLOUR, type HaEvent } from '@/core/ha-calendar';
 import { useApp } from '@/data/app-context';
 import { useTheme } from '@/theme/theme';
 import { useCalendarActions } from './actions';
+import { Text } from '@/components/text';
 
 /** An event from one of Home Assistant's other calendars. It is changed where it comes from, so here it is only read. */
 export function HaDetail({ event, onClose }: { event: HaEvent | null; onClose(): void }) {

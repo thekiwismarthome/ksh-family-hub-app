@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { Avatar, Body, Button, Card, Chip, Label, PersonRow, Title } from '@/components/ui';
 import { standings, waitingForAdult } from '@/core/chores-view';
 import * as L from '@/core/chores-logic';
@@ -9,6 +9,7 @@ import { useTheme } from '@/theme/theme';
 import { AdjustForm, PocketForm, RewardForm } from './forms';
 import { money, useActions } from './actions';
 import { StandardRewards } from './templates';
+import { Text } from '@/components/text';
 
 export function PointsTab() {
   const t = useTheme();

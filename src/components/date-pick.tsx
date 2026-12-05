@@ -1,7 +1,8 @@
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { Button, Label } from '@/components/ui';
 import { shiftDay } from '@/core/calendar-view';
 import { useTheme } from '@/theme/theme';
+import { Text } from '@/components/text';
 
 export const longDay = (day: string): string => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 

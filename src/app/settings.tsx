@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, View } from 'react-native';
 import { Body, Button, Card, Chip, Screen, Title, Toggle } from '@/components/ui';
 import { UpdateCard } from '@/components/update-card';
 import { requestPinWidget } from 'react-native-android-widget';
@@ -11,6 +11,7 @@ import { PALETTES } from '@/theme/palettes.generated';
 import { useTheme } from '@/theme/theme';
 import type { Mode } from '@/core/settings';
 import { REGIONS } from '@/core/shopping-logic';
+import { Text } from '@/components/text';
 
 const MODES: { id: Mode; label: string }[] = [{ id: 'system', label: 'Like my phone' }, { id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }];
 

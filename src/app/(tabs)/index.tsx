@@ -12,7 +12,8 @@ import { ago } from '@/core/sync-address';
 import { useTheme } from '@/theme/theme';
 import { useWide } from '@/theme/layout';
 import { WideHome } from '@/screens/home/wide';
-import { Text } from 'react-native';
+import { Text } from '@/components/text';
+
 
 export default function Home() {
   return useWide() ? <WideHome /> : <PhoneHome />;

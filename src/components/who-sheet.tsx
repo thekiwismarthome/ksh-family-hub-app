@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Avatar, Body, Button, PersonRow, Sheet } from './ui';
 import { PinPad } from './pin-pad';
 import { useApp } from '@/data/app-context';
 import { canSwitchTo } from '@/core/actor';
 import { displayName, type Person } from '@/core/people';
 import { useTheme } from '@/theme/theme';
+import { Text } from '@/components/text';
 
 /** "Who is using the app?" Choosing someone with a PIN asks for it. */
 export function WhoSheet({ visible, onClose }: { visible: boolean; onClose(): void }) {

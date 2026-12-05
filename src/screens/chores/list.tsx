@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Body, Button, Card, Faces, Title } from '@/components/ui';
 import type { Chore } from '@/core/chores-logic';
 import { choreIsFor, repeatText } from '@/core/chores-view';
@@ -8,6 +8,7 @@ import { useApp } from '@/data/app-context';
 import { useTheme } from '@/theme/theme';
 import { ChoreForm } from './forms';
 import { AddChore } from './templates';
+import { Text } from '@/components/text';
 
 /** Every chore there is, whenever it is due. Adults tap one to change it. */
 export function ChoreListTab({ filter }: { filter: string | null }) {

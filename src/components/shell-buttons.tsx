@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Button, Chip, Field, Sheet } from '@/components/ui';
 import type { CalEvent } from '@/core/calendar-logic';
 import { displayName } from '@/core/people';
@@ -13,6 +13,7 @@ import { RecipeForm } from '@/screens/meals/recipe-form';
 import { useShoppingActions } from '@/screens/shopping/actions';
 import { useTheme } from '@/theme/theme';
 import { useGoTo } from './rail';
+import { Text } from '@/components/text';
 
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 type Open = null | 'menu' | 'item' | 'chore' | 'event' | 'recipe' | 'money';

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Body, Button, Chip, Field, Label, Sheet, Stepper } from '@/components/ui';
 import { DatePick } from '@/components/date-pick';
 import { MEAL_TYPES, searchRecipes, type MealType } from '@/core/recipes-logic';
 import { useApp } from '@/data/app-context';
 import { useTheme } from '@/theme/theme';
 import { useRecipeActions } from './actions';
+import { Text } from '@/components/text';
 
 /** `servings` is what the person had already chosen on the recipe page; without it the recipe's own number is used. */
 export type PlanTarget = { recipeId: string | null; day: string; servings?: number } | null;
