@@ -305,6 +305,13 @@ export class SyncService {
     this.d.onEvents?.(events);
   }
 
+  /** One command on the live Home Assistant connection, or null when there is none or it fails (used for satellite timers). */
+  async ask<T = any>(type: string, payload: Record<string, unknown> = {}): Promise<T | null> {
+    const socket = this.socket;
+    if (!socket || socket.closed) return null;
+    try { return await socket.call<T>(type, payload, 8000); } catch { return null; }
+  }
+
   /** Look the pictures up again now (someone is choosing one). */
   refreshCalendars(): Promise<void> {
     this.calendarsAt = 0;

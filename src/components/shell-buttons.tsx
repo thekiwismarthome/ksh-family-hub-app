@@ -14,9 +14,10 @@ import { useShoppingActions } from '@/screens/shopping/actions';
 import { useTheme } from '@/theme/theme';
 import { useGoTo } from './rail';
 import { Text } from '@/components/text';
+import { openTimers } from '@/components/timers';
 
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
-type Open = null | 'menu' | 'item' | 'chore' | 'event' | 'recipe' | 'money';
+type Open = null | 'menu' | 'item' | 'chore' | 'event' | 'recipe' | 'money' | 'timer';
 
 function RoundButton({ icon, label, onPress, accent }: { icon: IconName; label: string; onPress(): void; accent?: boolean }) {
   const t = useTheme();
@@ -49,7 +50,10 @@ export function ShellButtons() {
     { id: 'event', label: 'Event', icon: 'calendar-plus', show: isAdult },
     { id: 'recipe', label: 'Recipe', icon: 'silverware-fork-knife', show: isAdult },
     { id: 'money', label: 'Money', icon: 'piggy-bank-outline', show: isAdult && children.length > 0 },
+    { id: 'timer', label: 'Timer', icon: 'timer-outline', show: true },
   ];
+  // the Timers panel is its own sheet: close this one first, then open it once this one has gone
+  const choose = (id: Open) => (id === 'timer' ? (close(), setTimeout(openTimers, 350)) : setOpen(id));
 
   const addItem = async () => {
     const name = text.trim();
@@ -63,7 +67,7 @@ export function ShellButtons() {
       <Sheet visible={open === 'menu'} onClose={close} title="Quick add">
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
           {choices.filter(c => c.show).map(c => (
-            <Pressable key={c.id} accessibilityRole="button" accessibilityLabel={`Add: ${c.label}`} onPress={() => setOpen(c.id)}
+            <Pressable key={c.id} accessibilityRole="button" accessibilityLabel={`Add: ${c.label}`} onPress={() => choose(c.id)}
               style={({ pressed }) => ({ width: 106, alignItems: 'center', gap: 8, paddingVertical: 14, borderRadius: 18, backgroundColor: t.surface, opacity: pressed ? 0.7 : 1 })}>
               <MaterialCommunityIcons name={c.icon} size={30} color={t.accent} />
               <Text style={{ color: t.text, fontWeight: '700', fontSize: 13 }}>{c.label}</Text>

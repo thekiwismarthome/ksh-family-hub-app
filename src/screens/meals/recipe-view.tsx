@@ -10,6 +10,9 @@ import { PlanSheet, type PlanTarget } from './plan-sheet';
 import { RecipeForm } from './recipe-form';
 import { timeLabel } from './index';
 import { Text } from '@/components/text';
+import { openTimers } from '@/components/timers';
+import { methodParts } from '@/core/timers';
+import { startTimer } from '@/data/timers';
 
 type Tab = 'ingredients' | 'method' | 'notes';
 
@@ -85,7 +88,7 @@ export function RecipeView({ id }: { id: string }) {
 
         {tab === 'method' ? (
           <Card style={{ gap: 6 }}>
-            {!recipe.instructions.length ? <Body muted>No method written down.</Body> : <Body muted>Tap a step when you have done it.</Body>}
+            {!recipe.instructions.length ? <Body muted>No method written down.</Body> : <Body muted>Tap a step when you have done it. Tap a time to start a timer.</Body>}
             {recipe.instructions.map((s, n) => {
               const ticked = done.includes(n);
               return (
@@ -94,10 +97,17 @@ export function RecipeView({ id }: { id: string }) {
                   <View style={{ width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: t.accent, backgroundColor: ticked ? t.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
                     <Text style={{ color: ticked ? t.accentInk : t.accent, fontWeight: '800' }}>{ticked ? '✓' : n + 1}</Text>
                   </View>
-                  <Text style={{ flex: 1, color: t.text, fontSize: 16, lineHeight: 23, opacity: ticked ? 0.5 : 1 }}>{s}</Text>
+                  <Text style={{ flex: 1, color: t.text, fontSize: 16, lineHeight: 23, opacity: ticked ? 0.5 : 1 }}>
+                    {methodParts(s).map((part, i) => part.seconds
+                      ? <Text key={i} accessibilityRole="button" accessibilityLabel={`Start a timer for ${part.text}`} suppressHighlighting={false}
+                          onPress={() => { startTimer(`${recipe.name} · step ${n + 1}`, part.seconds!, recipe.id); openTimers(); }}
+                          style={{ color: t.accent, fontWeight: '800', backgroundColor: t.surface2 }}> ⏱ {part.text} </Text>
+                      : part.text)}
+                  </Text>
                 </Pressable>
               );
             })}
+            {recipe.instructions.length ? <Button kind="quiet" label="Timers" onPress={openTimers} /> : null}
           </Card>
         ) : null}
 

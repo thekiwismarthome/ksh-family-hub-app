@@ -9,6 +9,7 @@ import { ActivityIndicator, AppState, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider, useApp } from '@/data/app-context';
 import { CelebrationHost } from '@/components/celebrate';
+import { openTimers, TimersHost, usePillBottom } from '@/components/timers';
 import { Rail } from '@/components/rail';
 import { ShellButtons } from '@/components/shell-buttons';
 import { HeaderExtras } from '@/components/ui';
@@ -44,6 +45,7 @@ function NotificationRouter() {
     if (screen === 'calendar') router.push('/calendar');
     else if (screen === 'chores') router.push('/(tabs)/chores');
     else if (screen === 'update') router.dismissAll();
+    else if (screen === 'timers') openTimers();
   }, [last, router]);
   return null;
 }
@@ -78,6 +80,7 @@ function Shell() {
   const section = useSegments()[0] as string | undefined;
   const railed = wide && section !== 'kids';
   const locked = kidsLock ? people.find(p => p.id === kidsLock) : null;
+  const pillBottom = usePillBottom();
   // A device locked to a child's screen shows only that, until a grown-up unlocks it
   if (locked) {
     return (
@@ -105,6 +108,7 @@ function Shell() {
           </View>
         </View>
       </HeaderExtras.Provider>
+      <TimersHost bottom={pillBottom} />
       <CelebrationHost />
     </>
   );

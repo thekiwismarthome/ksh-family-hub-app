@@ -4,6 +4,8 @@ import { diffSchedule, type Planned } from '@/core/reminders';
 
 export const CHANNEL = 'reminders';
 const TEST_PREFIX = 'test|';
+/** Cooking timers keep their own notifications (data/timers.ts); reminders leave them alone. */
+const OTHERS = [TEST_PREFIX, 'timer|'];
 export type Permission = 'granted' | 'denied' | 'undetermined';
 
 /** Show a reminder even while the app is open. */
@@ -38,7 +40,7 @@ export function applyPlan(plan: Planned[]): Promise<void> {
   running = running.then(async () => {
     await ensureChannel();
     const existing = await Notifications.getAllScheduledNotificationsAsync();
-    const { cancel, add } = diffSchedule(plan, existing.map(n => n.identifier).filter(id => !id.startsWith(TEST_PREFIX)));
+    const { cancel, add } = diffSchedule(plan, existing.map(n => n.identifier).filter(id => !OTHERS.some(p => id.startsWith(p))));
     await Promise.all(cancel.map(id => Notifications.cancelScheduledNotificationAsync(id)));
     for (const p of add) {
       await Notifications.scheduleNotificationAsync({
