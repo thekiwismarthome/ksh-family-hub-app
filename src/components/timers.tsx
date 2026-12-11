@@ -2,7 +2,7 @@
 // pause, +1 min, stop), and a "time's up" panel that buzzes until someone stops it. Rules: core/timers.ts; keeping
 // and notifications: data/timers.ts.
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { AppState, Modal, Pressable, Vibration, View } from 'react-native';
+import { AppState, Modal, Pressable, ScrollView, Vibration, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -186,6 +186,62 @@ function TimersPanel({ visible, timers, now }: { visible: boolean; timers: Timer
         <Button label="Start" onPress={startCustom} disabled={!(custom > 0)} />
       </View>
     </Sheet>
+  );
+}
+
+/** The Timers page inside Meals (the hub's Timers tab): quick starts, what is running, and a timer of your own. */
+export function TimersTab() {
+  const t = useTheme();
+  const everything = useTimers();
+  const now = useNow(everything.length > 0);
+  const timers = everything.filter(x => !(x.remote && finished(x, now)));
+  const { devices, chosen } = useSatellites();
+  const [minutes, setMinutes] = useState('');
+  const [label, setLabel] = useState('');
+  const custom = Number(minutes.replace(',', '.'));
+  const startCustom = () => {
+    if (!(custom > 0)) return;
+    startTimer(label, custom * 60);
+    setMinutes('');
+    setLabel('');
+  };
+  const pill = (text: string, on: boolean, onPress: () => void, icon?: keyof typeof MaterialCommunityIcons.glyphMap, a11y?: string) => (
+    <Pressable key={text} accessibilityRole="button" accessibilityLabel={a11y ?? text} accessibilityState={{ selected: on }} onPress={onPress}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, height: 42, paddingHorizontal: 16, borderRadius: 999, backgroundColor: on ? t.accent : t.surface2, opacity: pressed ? 0.7 : 1 })}>
+      {icon ? <MaterialCommunityIcons name={icon} size={16} color={on ? t.accentInk : t.text} /> : null}
+      <Text style={{ color: on ? t.accentInk : t.text, fontWeight: '800', fontSize: 14 }}>{text}</Text>
+    </Pressable>
+  );
+  const label12 = (text: string) => <Text style={{ color: t.muted, fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase' }}>{text}</Text>;
+  return (
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40, gap: 14 }} keyboardShouldPersistTaps="handled">
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {QUICK_MINUTES.map(m => pill(m < 60 ? `${m} min` : `${m / 60} hr`, false, () => startTimer('', m * 60), 'plus', `Start a ${m} minute timer`))}
+      </View>
+      {devices.length ? (
+        <View style={{ gap: 8 }}>
+          {label12('Start on')}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {[{ entity: '', name: 'This phone' }, ...devices].map(d => pill(d.name, chosen === d.entity, () => void chooseDevice(d.entity), undefined, `Start timers on ${d.name}`))}
+          </View>
+        </View>
+      ) : null}
+      {timers.length ? sorted(timers, now).map(timer => <TimerRow key={timer.id} timer={timer} now={now} />) : (
+        <View style={{ alignItems: 'center', gap: 8, paddingVertical: 36 }}>
+          <MaterialCommunityIcons name="timer-off-outline" size={54} color={t.muted} style={{ opacity: 0.5 }} />
+          <Text style={{ color: t.text, fontSize: 16 }}>No timers running</Text>
+          <Text style={{ color: t.muted, fontSize: 13, textAlign: 'center' }}>Start one from a recipe step, a quick timer above{devices.length ? ', or by voice' : ''}. A timer goes off even when the app is closed.</Text>
+        </View>
+      )}
+      <View style={{ backgroundColor: t.surface, borderRadius: 20, borderWidth: 1, borderColor: t.border, padding: 16, gap: 12 }}>
+        {label12('Add timer')}
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flex: 1 }}><Field label="Label (optional)" value={label} onChangeText={setLabel} placeholder="Potatoes" returnKeyType="go" onSubmitEditing={startCustom} /></View>
+          <View style={{ width: 96 }}><Field label="Minutes" value={minutes} onChangeText={setMinutes} keyboardType="decimal-pad" placeholder="12" /></View>
+        </View>
+        <Button label="Start" onPress={startCustom} disabled={!(custom > 0)} />
+      </View>
+    </ScrollView>
   );
 }
 

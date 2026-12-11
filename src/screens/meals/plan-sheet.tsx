@@ -9,7 +9,7 @@ import { useRecipeActions } from './actions';
 import { Text } from '@/components/text';
 
 /** `servings` is what the person had already chosen on the recipe page; without it the recipe's own number is used. */
-export type PlanTarget = { recipeId: string | null; day: string; servings?: number } | null;
+export type PlanTarget = { recipeId: string | null; day: string; servings?: number; meal?: MealType } | null;
 
 const MEAL_LABEL: Record<MealType, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack', dessert: 'Dessert' };
 export const mealLabel = (m: MealType): string => MEAL_LABEL[m];
@@ -26,7 +26,7 @@ export function PlanSheet({ target, onClose }: { target: PlanTarget; onClose(): 
   const [find, setFind] = useState('');
   useEffect(() => {
     if (!target) return;
-    setRecipeId(target.recipeId); setDay(target.day); setFind('');
+    setRecipeId(target.recipeId); setDay(target.day); setFind(''); setMeal(target.meal ?? 'dinner');
     const r = recipesData.recipes.find(x => x.id === target.recipeId);
     setServings(target.servings ?? r?.servings ?? 4);
   }, [target]);

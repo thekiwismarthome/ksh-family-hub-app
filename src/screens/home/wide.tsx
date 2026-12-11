@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useRouter, type Href } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Body, Button, Card, Screen, Title } from '@/components/ui';
@@ -114,7 +114,7 @@ export function WideHome() {
           </Summary>
           <Summary icon="silverware-fork-knife" name="Today's meals" open="Open meals" onOpen={() => goTo('/meals')}>
             {meals.length ? meals.map(m => (
-              <Pressable key={m.entry.id} accessibilityRole="button" accessibilityLabel={`Open ${m.recipe.name}`} onPress={() => router.push(`/recipe/${m.recipe.id}` as Href)} style={{ flexDirection: 'row', gap: 10, alignItems: 'baseline' }}>
+              <Pressable key={m.entry.id} accessibilityRole="button" accessibilityLabel={`Open ${m.recipe.name}`} onPress={() => router.navigate({ pathname: '/meals', params: { recipe: m.recipe.id } })} style={{ flexDirection: 'row', gap: 10, alignItems: 'baseline' }}>
                 <Text style={{ width: 76, color: t.muted, fontSize: 11, fontWeight: '800', textTransform: 'uppercase' }}>{m.entry.meal_type}</Text>
                 <Text numberOfLines={1} style={{ flex: 1, color: t.text, fontSize: 14.5, fontWeight: '600' }}>{m.recipe.name}</Text>
               </Pressable>

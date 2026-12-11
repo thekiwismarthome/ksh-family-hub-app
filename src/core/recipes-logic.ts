@@ -124,17 +124,20 @@ export type RecipeQuery = { text?: string; tag?: string | null; course?: string 
 const norm = (s: string): string => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
 
 /** Every word typed must be found somewhere in the recipe: its name, tags, courses, categories, cuisine or an ingredient. */
+export function recipeMatches(r: Recipe, text: string): boolean {
+  const words = norm(text).split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const hay = norm([r.name, r.cuisine ?? '', r.category ?? '', ...r.tags, ...r.courses, ...r.categories, ...r.collections, ...r.ingredients.map(i => i.name)].join(' \n '));
+  return words.every(w => hay.includes(w));
+}
+
 export function searchRecipes(data: RecipesData, q: RecipeQuery): Recipe[] {
-  const words = norm(q.text ?? '').split(/\s+/).filter(Boolean);
   let list = data.recipes.filter(r => {
     if (q.favourites && !r.is_favourite) return false;
     if (q.minRating && (r.rating ?? 0) < q.minRating) return false;
     if (q.tag && !r.tags.includes(q.tag)) return false;
     if (q.course && !r.courses.includes(q.course)) return false;
-    if (!words.length) return true;
-    const hay = norm([r.name, r.cuisine ?? '', r.category ?? '', ...r.tags, ...r.courses, ...r.categories, ...r.collections, ...r.ingredients.map(i => i.name)].join(' \n '));
-    const nameHay = norm(r.name);
-    return words.every(w => hay.includes(w) || nameHay.includes(w));
+    return recipeMatches(r, q.text ?? '');
   });
   const sort = q.sort ?? 'name';
   const time = (r: Recipe) => r.total_time ?? ((r.prep_time ?? 0) + (r.cook_time ?? 0) || 99_999);

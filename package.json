@@ -1,6 +1,6 @@
 {
   "name": "ksh-family-hub-app",
-  "version": "2026.12.4",
+  "version": "2026.12.5",
   "main": "index.js",
   "dependencies": {
     "@expo/ui": "~58.0.29",

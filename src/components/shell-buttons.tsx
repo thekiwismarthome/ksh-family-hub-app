@@ -91,7 +91,7 @@ export function ShellButtons() {
       <MoneySheet target={money} onClose={() => { setMoney(null); close(); }} />
       <AddChore open={open === 'chore'} onClose={close} />
       <EventForm event={(open === 'event' ? null : undefined) as CalEvent | null | undefined} day={today} onClose={close} />
-      <RecipeForm recipe={open === 'recipe' ? null : undefined} onClose={close} onSaved={r => router.push({ pathname: '/recipe/[id]', params: { id: r.id } })} />
+      <RecipeForm recipe={open === 'recipe' ? null : undefined} onClose={close} onSaved={r => router.navigate({ pathname: '/meals', params: { recipe: r.id } })} />
     </>
   );
 }
