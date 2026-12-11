@@ -98,7 +98,7 @@ function Shell() {
       {kiosk ? <KioskMode /> : null}
       <NotificationRouter />
       <UpdateWatch />
-      <HeaderExtras.Provider value={railed ? <ShellButtons /> : null}>
+      <HeaderExtras.Provider value={section !== 'kids' ? <ShellButtons /> : null}>
         <View style={{ flex: 1, flexDirection: 'row', backgroundColor: t.bg }}>
           {railed ? <Rail /> : null}
           <View style={{ flex: 1 }}>

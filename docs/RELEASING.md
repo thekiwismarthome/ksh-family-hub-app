@@ -3,7 +3,7 @@
 ## Test builds (what the stage releases are)
 
 ```bash
-export JAVA_HOME=/snap/android-studio/252/jbr ANDROID_HOME=$HOME/Android/Sdk
+export JAVA_HOME=/snap/android-studio/current/jbr ANDROID_HOME=$HOME/Android/Sdk
 npx expo prebuild --platform android
 cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
 # → android/app/build/outputs/apk/release/app-release.apk

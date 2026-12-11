@@ -10,10 +10,10 @@ import { Text } from '@/components/text';
 type BottomTabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0];
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 const TABS: { name: string; label: string; icon: IconName }[] = [
-  { name: 'index', label: 'Home', icon: 'home-variant' },
-  { name: 'chores', label: 'Chores', icon: 'format-list-checks' },
-  { name: 'shopping', label: 'Shopping', icon: 'cart' },
+  { name: 'index', label: 'Home', icon: 'home-outline' },
+  { name: 'shopping', label: 'Shopping', icon: 'cart-outline' },
   { name: 'meals', label: 'Meals', icon: 'silverware-fork-knife' },
+  { name: 'chores', label: 'Chores', icon: 'check-circle-outline' },
   { name: 'more', label: 'More', icon: 'dots-grid' },
 ];
 

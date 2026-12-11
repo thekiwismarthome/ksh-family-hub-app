@@ -16,7 +16,7 @@ import { Text, TextInput } from '@/components/text';
 export const column = { width: '100%', maxWidth: 840, alignSelf: 'center' } as const;
 export const sheetColumn = { width: '100%', maxWidth: 640, alignSelf: 'center' } as const;
 
-/** Buttons the tablet shell adds to the right of every page's header. */
+/** The quick add and menu buttons at the right of a page's header. */
 export const HeaderExtras = createContext<ReactNode>(null);
 /** The pages the side menu leads to: on a tablet they need no back arrow. */
 const SECTIONS = ['(tabs)', 'calendar', 'finance', 'people', 'settings', 'homeassistant'];
@@ -110,6 +110,7 @@ export function PersonRow({ person, right, onPress }: { person: Person; right?: 
 /**
  * A page: background, top bar with a title and optional actions, and room for the phone's notch.
  * Pages outside the tab menu also keep clear of the 3-button navigation bar; pages inside it already sit above the menu.
+ * On a phone the main pages (the ones with no back arrow) are headed like the hub's: logo, title, quick add, menu.
  * On a tablet the side menu is beside the page, the header runs its full width, and `max` limits how wide the content grows.
  */
 export function Screen({ title, children, right, back, max = 840 }: { title: string; children: ReactNode; right?: ReactNode; back?: () => void; max?: number }) {
@@ -121,6 +122,7 @@ export function Screen({ title, children, right, back, max = 840 }: { title: str
   const railed = wide && section !== 'kids';
   const inTabs = section === '(tabs)';
   const showBack = back && !(railed && SECTIONS.includes(section ?? ''));
+  const hubHeader = !wide && !back;
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top, paddingBottom: inTabs && !wide ? 0 : insets.bottom, paddingLeft: railed ? 0 : insets.left, paddingRight: insets.right }}>
       <View style={[styles.topbar, railed ? styles.topbarWide : column]}>
@@ -130,9 +132,10 @@ export function Screen({ title, children, right, back, max = 840 }: { title: str
             <MaterialCommunityIcons name="chevron-left" size={34} color={t.text} />
           </Pressable>
         ) : null}
-        <Text accessibilityRole="header" style={[styles.pageTitle, railed && styles.pageTitleWide, { color: t.text }]} numberOfLines={1}>{title}</Text>
+        {hubHeader ? <Image source={require('../../assets/images/icon.png')} style={styles.logo} accessibilityIgnoresInvertColors /> : null}
+        <Text accessibilityRole="header" style={[styles.pageTitle, railed && styles.pageTitleWide, { color: t.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{title}</Text>
         {right}
-        {railed ? extras : null}
+        {railed || hubHeader ? extras : null}
       </View>
       <View style={[column, { flex: 1 }, railed && { maxWidth: max }]}>{children}</View>
     </View>
@@ -153,6 +156,7 @@ const styles = StyleSheet.create({
   pageTitle: { flex: 1, fontSize: 22, fontWeight: '800', letterSpacing: -0.2 },
   topbarWide: { paddingLeft: 6, paddingRight: 16, paddingVertical: 10, minHeight: 70 },
   pageTitleWide: { fontSize: 20 },
+  logo: { width: 44, height: 44, borderRadius: 13 },
 });
 
 // ---- more shared pieces ------------------------------------------------------------------------------------------------

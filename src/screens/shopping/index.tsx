@@ -1,173 +1,169 @@
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+// Shopping, laid out like the hub's page in Home Assistant: Shopping | Lists tabs, grid or list view, the "…" menu,
+// the "Left to buy" card, search with a barcode button, aisles, and "Recently used".
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Body, Button, Card, Chip, Screen, Title } from '@/components/ui';
-import { listTotals, searchProducts, suggestions, type Item, type Product, type ShoppingList } from '@/core/shopping-logic';
-import { amountText, moneyText, quantityStep, removesItem, shoppingView } from '@/core/shopping-view';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Text } from '@/components/text';
+import { Screen } from '@/components/ui';
+import { listTotals, type Item, type ShoppingList } from '@/core/shopping-logic';
+import { categoryColour, recentProducts, sections, tileColumns } from '@/core/shopping-look';
+import { quantityStep, removesItem } from '@/core/shopping-view';
 import { useWide } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 import { useShoppingActions } from './actions';
 import { ItemForm, ListForm } from './forms';
-import { Text, TextInput } from '@/components/text';
+import { ListsTab } from './lists';
+import { OptionsMenu } from './options';
+import { ItemRow, RecentRow, RecentTile, SectionHeader, Summary, Tile } from './parts';
+import { useShoppingPrefs } from './prefs';
+import { BarcodeAdd } from './scan';
+import { SearchBar } from './search';
 
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
+type Tab = 'shopping' | 'lists';
 
 export function ShoppingScreen() {
   const t = useTheme();
-  const { list, data, catalog, add, check, update, remove, untickAll, clearTicked, selectList } = useShoppingActions();
   const wide = useWide();
-  const [text, setText] = useState('');
+  const router = useRouter();
+  const { list, data, catalog, add, check, update, remove, untickAll, clearTicked, selectList } = useShoppingActions();
+  const [prefs, setPrefs] = useShoppingPrefs();
+  const [tab, setTab] = useState<Tab>('shopping');
+  const [menu, setMenu] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const [editing, setEditing] = useState<Item | null>(null);
   const [listForm, setListForm] = useState<ShoppingList | null | undefined>(undefined);
-  const [showTrolley, setShowTrolley] = useState(true);
+  const [closed, setClosed] = useState<Record<string, boolean>>({});
+  const [width, setWidth] = useState(0);
+  const [notice, setNotice] = useState('');
 
-  const view = useMemo(() => (list ? shoppingView(data, catalog, list.id) : { aisles: [], trolley: [] }), [data, catalog, list]);
-  const totals = list ? listTotals(data, list.id) : null;
-  const typed = text.trim();
-  const offers = useMemo<Product[]>(() => {
-    if (!list) return [];
-    return typed ? searchProducts(data, catalog, typed, 6) : suggestions(data, catalog, list.id, 10);
-  }, [data, catalog, list, typed]);
+  useEffect(() => {
+    if (!notice) return;
+    const id = setTimeout(() => setNotice(''), 2600);
+    return () => clearTimeout(id);
+  }, [notice]);
+
+  // "Keep Screen On" only holds while this page is the one being looked at
+  useFocusEffect(useCallback(() => {
+    if (!prefs.keepAwake) return;
+    void activateKeepAwakeAsync('shopping').catch(() => undefined);
+    return () => { void deactivateKeepAwake('shopping').catch(() => undefined); };
+  }, [prefs.keepAwake]));
+
+  const shown = useMemo(() => (list ? sections(data, catalog, list.id, prefs.view, prefs.sort, t.dark) : []), [data, catalog, list, prefs.view, prefs.sort, t.dark]);
+  const recent = useMemo(() => (list && prefs.showRecent ? recentProducts(data, catalog, list.id, 8) : []), [data, catalog, list, prefs.showRecent]);
 
   if (!list) return <Screen title="Shopping"><View /></Screen>;
+  const totals = listTotals(data, list.id);
+  const tiles = prefs.view === 'tile';
+  const columns = tileColumns(width, prefs.columns);
+  const tileWidth = width ? Math.floor((width - 8 * (columns - 1)) / columns) : 0;
+  const recentColour = categoryColour('recent', t.dark);
 
-  const addTyped = async () => { if (typed && await add({ name: typed })) setText(''); };
-  const addProduct = async (p: Product) => { if (await add({ name: p.name, productId: p.id })) setText(''); };
-  const exact = offers.some(p => p.name.toLowerCase() === typed.toLowerCase());
+  const actions = (item: Item) => ({
+    onCheck: () => { void check(item.id, !item.checked); },
+    onEdit: () => setEditing(item),
+    onMore: () => { void update(item.id, { quantity: item.quantity + quantityStep(item) }); },
+    onLess: () => { void (removesItem(item) ? remove(item.id) : update(item.id, { quantity: item.quantity - quantityStep(item) })); },
+  });
 
-  const stepButton = (item: Item, label: string, icon: IconName, onPress: () => void) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label} ${item.name}`} onPress={onPress} hitSlop={6}
-      style={({ pressed }) => ({ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}>
-      <MaterialCommunityIcons name={icon} size={19} color={t.text} />
-    </Pressable>
+  const header = (id: string, name: string, colour: string, count: number) => (
+    <SectionHeader name={name} color={colour} count={count} open={!closed[id]} onToggle={() => setClosed(c => ({ ...c, [id]: !c[id] }))} />
   );
 
-  const row = (item: Item, ticked: boolean) => {
-    const bits = [amountText(item), item.note, item.estimated_total !== null ? moneyText(item.estimated_total, '') : null].filter(Boolean).join(' · ');
-    const step = quantityStep(item);
+  const pill = (id: Tab, label: string) => {
+    const on = tab === id;
     return (
-      <View key={item.id} style={{ flexDirection: 'row', alignItems: 'center', gap: wide ? 14 : 12, paddingVertical: 8, borderBottomWidth: wide ? 1 : 0, borderBottomColor: t.border }}>
-        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: ticked }} accessibilityLabel={`${ticked ? 'Put back' : 'Tick off'} ${item.name}`} hitSlop={10}
-          onPress={() => check(item.id, !ticked)}
-          style={{ width: wide ? 26 : 34, height: wide ? 26 : 34, borderRadius: wide ? 8 : 17, borderWidth: 2, borderColor: wide && !ticked ? t.muted : t.accent, backgroundColor: ticked ? t.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-          {ticked ? <Text style={{ color: t.accentInk, fontWeight: '800' }}>✓</Text> : null}
-        </Pressable>
-        <Pressable style={{ flex: 1 }} onPress={() => setEditing(item)} accessibilityRole="button" accessibilityLabel={`Change ${item.name}`}>
-          <Text style={{ color: t.text, fontSize: 16, fontWeight: wide ? '600' : '700', textDecorationLine: ticked ? 'line-through' : 'none', opacity: ticked ? 0.55 : 1 }}>{item.name}</Text>
-          {bits ? <Text style={{ color: t.muted, fontSize: 12.5 }}>{bits}</Text> : null}
-        </Pressable>
-        {!ticked ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: t.surface2, borderRadius: 999, padding: 2 }}>
-            {removesItem(item)
-              ? stepButton(item, 'Remove', 'trash-can-outline', () => remove(item.id))
-              : stepButton(item, 'Less', 'minus', () => update(item.id, { quantity: item.quantity - step }))}
-            <Text style={{ minWidth: 30, textAlign: 'center', color: t.text, fontWeight: '800', fontSize: 14 }}>{item.quantity}</Text>
-            {stepButton(item, 'More', 'plus', () => update(item.id, { quantity: item.quantity + step }))}
-          </View>
-        ) : null}
-      </View>
+      <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setTab(id)}
+        style={{ paddingHorizontal: 16, height: 36, justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: on ? t.accent : t.border, backgroundColor: on ? t.accent : 'transparent' }}>
+        <Text style={{ color: on ? t.accentInk : t.muted, fontWeight: '800', fontSize: 14 }}>{label}</Text>
+      </Pressable>
     );
   };
-
-  // while typing the suggestions sit under the box; otherwise "Often bought" sits below what is still to buy
-  const offered = (title: string) => (
-    <View style={{ gap: 6 }}>
-      <Text style={{ color: t.muted, fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 }}>{title}</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {typed && !exact ? <Chip label={`+ “${typed}”`} on onPress={addTyped} /> : null}
-        {offers.map(p => <Chip key={p.id} label={p.name} onPress={() => addProduct(p)} />)}
-      </View>
-    </View>
+  const square = (icon: IconName, label: string, onPress: () => void) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+      style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 12, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+      <MaterialCommunityIcons name={icon} size={22} color={t.text} />
+    </Pressable>
   );
 
   return (
     <Screen title="Shopping" max={1180}>
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 28 }} keyboardShouldPersistTaps="handled">
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {data.lists.map(l => <Chip key={l.id} label={`${l.icon} ${l.name}`} on={l.active} onPress={() => selectList(l.id)} />)}
-          <Chip label="+ New list" onPress={() => setListForm(null)} />
-        </ScrollView>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: wide ? 6 : 12, paddingBottom: 10 }}>
+        {pill('shopping', 'Shopping')}
+        {pill('lists', 'Lists')}
+        <View style={{ flex: 1 }} />
+        {tab === 'shopping' ? (
+          <>
+            {square(tiles ? 'view-agenda-outline' : 'view-grid-outline', tiles ? 'List view' : 'Grid view', () => setPrefs({ view: tiles ? 'list' : 'tile' }))}
+            {square('dots-horizontal', 'List options', () => setMenu(true))}
+            <View style={{ width: 1, height: 32, backgroundColor: t.border }} />
+          </>
+        ) : null}
+        <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => router.push('/settings')}
+          style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: t.border, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+          <MaterialCommunityIcons name="cog-outline" size={22} color={t.muted} />
+        </Pressable>
+      </View>
 
-        {wide && totals ? (
-          <View accessibilityRole="summary" style={{ backgroundColor: t.accent, borderRadius: 26, padding: 20, gap: 14 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: t.accentInk, fontWeight: '700', fontSize: 13 }}>Left to buy</Text>
-                <Text style={{ color: t.accentInk, fontSize: 30, fontWeight: '800' }}>{totals.left}<Text style={{ fontSize: 17 }}> {totals.left === 1 ? 'item' : 'items'}</Text></Text>
-              </View>
-              {totals.count ? (
-                <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={{ color: t.accentInk, fontWeight: '700', fontSize: 13 }}>Estimated{totals.unpriced ? ` (${totals.unpriced} without a price)` : ''}</Text>
-                  <Text style={{ color: t.accentInk, fontSize: 20, fontWeight: '800' }}>{moneyText(totals.total, catalog.currency)}</Text>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: wide ? 6 : 16, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
+        <View onLayout={e => setWidth(e.nativeEvent.layout.width)} style={{ gap: 12 }}>
+          {tab === 'lists' ? (
+            <ListsTab onOpen={id => { void selectList(id); setTab('shopping'); }} onNew={() => setListForm(null)} onChange={setListForm} />
+          ) : (
+            <>
+              <Summary totals={totals} currency={catalog.currency} />
+              <SearchBar onScan={() => setScanning(true)} onAdded={name => setNotice(`Added ${name}`)} />
+              {notice ? <Text accessibilityLiveRegion="polite" style={{ color: t.muted, textAlign: 'center', fontWeight: '600' }}>{notice}</Text> : null}
+
+              {!shown.length && !recent.length ? (
+                <View style={{ alignItems: 'center', paddingVertical: 60, gap: 8 }}>
+                  <Text style={{ fontSize: 60, opacity: 0.35 }}>🛒</Text>
+                  <Text style={{ color: t.muted, fontSize: 16 }}>Your shopping list is empty</Text>
+                  <Text style={{ color: t.muted, fontSize: 13 }}>Search for products to add items</Text>
                 </View>
               ) : null}
-            </View>
-            <View style={{ height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)', overflow: 'hidden' }}>
-              <View style={{ width: `${totals.left + totals.trolley ? (totals.trolley / (totals.left + totals.trolley)) * 100 : 0}%`, height: '100%', backgroundColor: t.accentInk }} />
-            </View>
-          </View>
-        ) : null}
 
-        <Card style={{ gap: 10 }}>
-          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-            <TextInput value={text} onChangeText={setText} onSubmitEditing={addTyped} returnKeyType="done" blurOnSubmit={false}
-              placeholder="Add an item" placeholderTextColor={t.muted} accessibilityLabel="Add an item" maxLength={80}
-              style={{ flex: 1, color: t.text, backgroundColor: t.surface2, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 11, fontSize: 16 }} />
-            <Button label="Add" onPress={addTyped} disabled={!typed} style={{ paddingHorizontal: 18 }} />
-          </View>
-          {typed ? offered('Did you mean') : null}
-        </Card>
+              <View>
+                {shown.map(s => (
+                  <View key={s.id}>
+                    {s.name ? header(s.id, s.name, s.color, s.items.length) : null}
+                    {closed[s.id] ? null : tiles ? (
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: s.name ? 0 : 6 }}>
+                        {tileWidth ? s.items.map(i => <Tile key={i.id} item={i} width={tileWidth} color={s.name ? s.color : categoryColour(i.category_id, t.dark)} currency={catalog.currency} showPrice={prefs.showPrice} {...actions(i)} />) : null}
+                      </View>
+                    ) : (
+                      <View style={{ paddingHorizontal: 4 }}>
+                        {s.items.map((i, n) => <ItemRow key={i.id} item={i} currency={catalog.currency} showPrice={prefs.showPrice} last={n === s.items.length - 1} {...actions(i)} />)}
+                      </View>
+                    )}
+                  </View>
+                ))}
 
-        {!view.aisles.length && !view.trolley.length ? (
-          <Card style={{ gap: 6 }}>
-            <Title>Nothing to buy</Title>
-            <Body muted>Type an item above, or tap one of the often-bought ones. This list works without a signal.</Body>
-          </Card>
-        ) : null}
-
-        {view.aisles.map(a => (
-          <Card key={a.category.id} style={{ paddingVertical: 10 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 2 }}>
-              <MaterialCommunityIcons name={(a.category.icon in MaterialCommunityIcons.glyphMap ? a.category.icon : 'tag') as IconName} size={20} color={a.category.color} />
-              <Text style={{ color: t.text, fontWeight: '800', fontSize: 15, flex: 1 }}>{a.category.name}</Text>
-              <Text style={{ color: t.muted, fontSize: 12 }}>{a.items.length}</Text>
-            </View>
-            {a.items.map(i => row(i, false))}
-          </Card>
-        ))}
-
-        {!typed && offers.length ? <Card>{offered('Often bought')}</Card> : null}
-
-        {view.trolley.length ? (
-          <Card style={{ paddingVertical: 10 }}>
-            <Pressable onPress={() => setShowTrolley(v => !v)} accessibilityRole="button" accessibilityLabel="Show or hide the trolley" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <MaterialCommunityIcons name="cart-check" size={20} color={t.accent} />
-              <Text style={{ color: t.text, fontWeight: '800', fontSize: 15, flex: 1 }}>In the trolley</Text>
-              <Text style={{ color: t.muted, fontSize: 12 }}>{view.trolley.length} {showTrolley ? '▾' : '▸'}</Text>
-            </Pressable>
-            {showTrolley ? view.trolley.map(i => row(i, true)) : null}
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
-              <Button kind="quiet" label="Put all back" onPress={untickAll} style={{ flex: 1 }} />
-              <Button label="Done shopping" onPress={clearTicked} style={{ flex: 1 }} />
-            </View>
-          </Card>
-        ) : null}
-
-        {!wide && totals && (totals.left || totals.trolley) ? (
-          <Card style={{ gap: 2 }}>
-            <Text style={{ color: t.text, fontSize: 16, fontWeight: '800' }}>
-              {totals.left} to buy{totals.trolley ? ` · ${totals.trolley} in the trolley` : ''}
-            </Text>
-            {totals.count ? (
-              <Text style={{ color: t.muted, fontSize: 13 }}>
-                About {moneyText(totals.total, catalog.currency)}{totals.unpriced ? ` (${totals.unpriced} without a price)` : ''}
-              </Text>
-            ) : null}
-          </Card>
-        ) : null}
-
-        <Button kind="quiet" label={`Change “${list.name}”`} onPress={() => setListForm(list)} />
+                {recent.length ? (
+                  <View>
+                    {header('_recent', 'Recently Used', recentColour, recent.length)}
+                    {closed._recent ? null : tiles ? (
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                        {tileWidth ? recent.map(p => <RecentTile key={p.id} product={p} width={tileWidth} color={recentColour} currency={catalog.currency} showPrice={prefs.showPrice} onAdd={() => { void add({ name: p.name, productId: p.id }); }} />) : null}
+                      </View>
+                    ) : (
+                      <View style={{ paddingHorizontal: 4 }}>
+                        {recent.map((p, n) => <RecentRow key={p.id} product={p} currency={catalog.currency} showPrice={prefs.showPrice} last={n === recent.length - 1} onAdd={() => { void add({ name: p.name, productId: p.id }); }} />)}
+                      </View>
+                    )}
+                  </View>
+                ) : null}
+              </View>
+            </>
+          )}
+        </View>
       </ScrollView>
+
+      <OptionsMenu visible={menu} prefs={prefs} onChange={setPrefs} onClose={() => setMenu(false)} onClearTicked={() => { void clearTicked(); }} onUntickAll={() => { void untickAll(); }} ticked={totals.trolley} />
+      <BarcodeAdd scanning={scanning} onClose={() => setScanning(false)} onNotice={setNotice} />
       <ItemForm item={editing} onClose={() => setEditing(null)} />
       <ListForm list={listForm} onClose={() => setListForm(undefined)} />
     </Screen>

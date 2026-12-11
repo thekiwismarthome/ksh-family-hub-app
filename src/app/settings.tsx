@@ -101,6 +101,7 @@ export default function Settings() {
         <Card style={{ gap: 4 }}>
           <Title>About</Title>
           <Body muted>KSH Family Hub. Your family's data stays on this phone.</Body>
+          <Body muted>Shopping pictures: Icons8 (icons8.com).</Body>
         </Card>
       </ScrollView>
     </Screen>

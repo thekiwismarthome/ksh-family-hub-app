@@ -29,7 +29,7 @@ function RoundButton({ icon, label, onPress, accent }: { icon: IconName; label: 
   );
 }
 
-/** The two round buttons at the top right of every tablet page: quick add, and the menu. */
+/** The two round buttons at the top right of a page, as in the hub: quick add, and the menu. */
 export function ShellButtons() {
   const t = useTheme();
   const router = useRouter();

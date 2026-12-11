@@ -24,6 +24,8 @@ export type Item = {
   id: string; list_id: string; name: string; category_id: string; product_id: string | null;
   quantity: number; unit: string; note: string | null; checked: boolean; checked_at: string | null;
   price: number | null; estimated_total: number | null; created_at: string; updated_at: string;
+  /** A photo of the product and its barcode, when known (as the hub keeps them). */
+  image_url?: string | null; barcode?: string | null;
 };
 /** How often and how lately a product has been added. Kept apart from the catalogue, which never changes. */
 export type Usage = { frequency: number; last_used: string };
@@ -34,6 +36,8 @@ export type ShoppingData = {
   /** Products the family made (an item typed in that the catalogue does not know). */
   custom_products: Product[];
   usage: Record<string, Usage>;
+  /** What each barcode this phone has scanned turned out to be. */
+  barcodes?: Record<string, { name: string; category_id: string; unit: string; price: number | null; image_url: string | null; product_id: string | null }>;
 };
 
 export const emptyShopping = (): ShoppingData => ({ lists: [], items: {}, custom_products: [], usage: {} });
@@ -192,6 +196,7 @@ export type NewItem = {
   name: string; quantity?: unknown; unit?: unknown; note?: unknown; price?: unknown;
   /** A catalogue (or family) product this item is. Its aisle, unit, amount and price are used unless given. */
   productId?: string | null; categoryId?: string;
+  imageUrl?: string | null; barcode?: string | null;
 };
 
 const positive = (v: unknown, fallback: number): number => {
@@ -280,6 +285,7 @@ export function addItem(data: ShoppingData, catalog: Catalog, listId: string, ra
     id: newId(), list_id: listId, name: itemName, category_id, product_id: product.id, quantity, unit,
     note: text(raw.note, 200) || null, checked: false, checked_at: null,
     price, estimated_total: totalOf(quantity, price), created_at: now, updated_at: now,
+    ...(raw.imageUrl ? { image_url: text(raw.imageUrl, 500) } : {}), ...(raw.barcode ? { barcode: text(raw.barcode, 20) } : {}),
   };
   items.push(item);
   return { item, merged: false };
