@@ -101,10 +101,10 @@ export function RecipesTab({ prefs, recent, onOpen, onPlanTonight }: { prefs: Me
             );
           })}
         </ScrollView>
-        <Square icon="tune-variant" label="Filter and sort" onPress={() => setSheet(true)} dot={hasActiveFilter(filter)} />
+        <Square icon="tune-variant" label="Filter and sort" onPress={() => setSheet(true)} dot={hasActiveFilter(filter) || !!tag} />
       </View>
       {sub && sub.items.length ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
           {[['', 'All', 0] as const, ...sub.items.map(([v, n]) => [v, v, n] as const)].map(([v, label, n]) => {
             const on = v ? filter[sub.kind].includes(v) : !filter[sub.kind].length;
             return (
@@ -115,17 +115,14 @@ export function RecipesTab({ prefs, recent, onOpen, onPlanTonight }: { prefs: Me
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
       ) : null}
-      {tags.length ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {tags.map(g => (
-            <Pressable key={g} accessibilityRole="button" accessibilityState={{ selected: tag === g }} onPress={() => setTag(tag === g ? null : g)}
-              style={{ height: 34, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', backgroundColor: tag === g ? t.accent : t.surface2 }}>
-              <Text style={{ color: tag === g ? t.accentInk : t.text, fontWeight: '700', fontSize: 13 }}>{g}</Text>
-            </Pressable>
-          ))}
-        </View>
+      {tag ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Remove tag ${tag}`} onPress={() => setTag(null)}
+          style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 14, borderRadius: 999, backgroundColor: t.accent }}>
+          <Text style={{ color: t.accentInk, fontWeight: '700', fontSize: 13 }}>{tag}</Text>
+          <MaterialCommunityIcons name="close" size={16} color={t.accentInk} />
+        </Pressable>
       ) : null}
       {showTonight && recipesData.recipes.length ? (
         <Tonight recipe={dinner?.recipe ?? null} day={weekday} planned={dinners} servings={dinner?.entry.servings ?? null} onCook={() => dinner && onOpen(dinner.recipe)} onPlan={onPlanTonight} />
@@ -158,7 +155,7 @@ export function RecipesTab({ prefs, recent, onOpen, onPlanTonight }: { prefs: Me
             </View>
           );
         }} />
-      <FilterSheet visible={sheet} filter={filter} onChange={setFilter} onClose={() => setSheet(false)} facets={facets} counts={counts} />
+      <FilterSheet visible={sheet} filter={filter} onChange={setFilter} onClose={() => setSheet(false)} facets={facets} counts={counts} tags={tags} tag={tag} onTag={setTag} />
     </View>
   );
 }

@@ -1,14 +1,13 @@
 // "Filter and sort": what to show, then course, category and collection, the sort, and the lowest rating.
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Pressable, View } from 'react-native';
 import { Text } from '@/components/text';
 import { Button, Sheet } from '@/components/ui';
 import { hasActiveFilter, NO_FILTER, type Facets, type Mode, type RecipeFilter, type Sort } from '@/core/meals-look';
 import { useTheme } from '@/theme/theme';
-import { STAR } from './parts';
 
-export function FilterSheet({ visible, filter, onChange, onClose, facets, counts }: {
+export function FilterSheet({ visible, filter, onChange, onClose, facets, counts, tags, tag, onTag }: {
   visible: boolean; filter: RecipeFilter; onChange(f: RecipeFilter): void; onClose(): void; facets: Facets; counts: { all: number; favourites: number; recent: number };
+  tags: string[]; tag: string | null; onTag(tag: string | null): void;
 }) {
   const t = useTheme();
   const picked = filter.courses.length + filter.categories.length + filter.collections.length > 0;
@@ -18,13 +17,12 @@ export function FilterSheet({ visible, filter, onChange, onClose, facets, counts
 
   const heading = (label: string) => <Text style={{ color: t.muted, fontSize: 11.5, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', marginTop: 6 }}>{label}</Text>;
   const rows = (items: { key: string; label: React.ReactNode; count?: number; on: boolean; onPress(): void; a11y: string }[]) => (
-    <View style={{ backgroundColor: t.surface, borderRadius: 16, borderWidth: 1, borderColor: t.border, overflow: 'hidden' }}>
-      {items.map((o, i) => (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {items.map(o => (
         <Pressable key={o.key} accessibilityRole="radio" accessibilityState={{ checked: o.on }} accessibilityLabel={o.a11y} onPress={o.onPress}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, paddingHorizontal: 14, borderTopWidth: i ? 1 : 0, borderTopColor: t.border, backgroundColor: o.on ? t.surface2 : 'transparent' }}>
-          <View style={{ flex: 1 }}>{typeof o.label === 'string' ? <Text style={{ color: o.on ? t.accent : t.text, fontSize: 16, fontWeight: '700' }}>{o.label}</Text> : o.label}</View>
-          {o.count !== undefined ? <Text style={{ color: t.muted, fontSize: 14 }}>{o.count}</Text> : null}
-          {o.on ? <MaterialCommunityIcons name="check" size={20} color={t.accent} /> : <View style={{ width: 20 }} />}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1.5, borderColor: o.on ? t.accent : t.border, backgroundColor: o.on ? t.accent : t.surface }}>
+          {typeof o.label === 'string' ? <Text style={{ color: o.on ? t.accentInk : t.text, fontSize: 14, fontWeight: '700' }}>{o.label}</Text> : o.label}
+          {o.count !== undefined ? <Text style={{ color: o.on ? t.accentInk : t.muted, fontSize: 12, fontWeight: '700' }}>{o.count}</Text> : null}
         </Pressable>
       ))}
     </View>
@@ -36,12 +34,6 @@ export function FilterSheet({ visible, filter, onChange, onClose, facets, counts
     </>
   ) : null;
   const sorts: [Sort, string][] = [['default', 'Favourites first'], ['rating', 'Highest rated'], ['time', 'Quickest'], ['name', 'A to Z']];
-  const stars = (n: number) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-      {[1, 2, 3, 4, 5].map(i => <MaterialCommunityIcons key={i} name={i <= n ? 'star' : 'star-outline'} size={20} color={STAR} />)}
-      {n < 5 ? <Text style={{ color: t.muted, fontSize: 13, marginLeft: 6 }}>{n}+</Text> : null}
-    </View>
-  );
   return (
     <Sheet visible={visible} onClose={onClose} title="Filter and sort" full>
       {heading('Show')}
@@ -53,15 +45,21 @@ export function FilterSheet({ visible, filter, onChange, onClose, facets, counts
       {values('Course', 'courses', facets.courses)}
       {values('Category', 'categories', facets.categories)}
       {values('Collection', 'collections', facets.collections)}
+      {tags.length ? (
+        <>
+          {heading('Tag')}
+          {rows(tags.map(g => ({ key: g, label: g, on: tag === g, onPress: () => onTag(tag === g ? null : g), a11y: `Tag ${g}` })))}
+        </>
+      ) : null}
       {heading('Sort by')}
       {rows(sorts.map(([id, label]) => ({ key: id, label, on: filter.sort === id, onPress: () => onChange({ ...filter, sort: id }), a11y: `Sort by ${label}` })))}
       {heading('Minimum rating')}
       {rows([
         { key: '0', label: 'Any rating', on: filter.stars === 0, onPress: () => onChange({ ...filter, stars: 0 }), a11y: 'Any rating' },
-        ...[5, 4, 3, 2, 1].map(n => ({ key: String(n), label: stars(n), on: filter.stars === n, onPress: () => onChange({ ...filter, stars: n }), a11y: `${n} stars and up` })),
+        ...[5, 4, 3, 2, 1].map(n => ({ key: String(n), label: n < 5 ? `★ ${n}+` : '★ 5', on: filter.stars === n, onPress: () => onChange({ ...filter, stars: n }), a11y: `${n} stars and up` })),
       ])}
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
-        {hasActiveFilter(filter) || picked || filter.mode !== 'all' ? <Button kind="quiet" label="Reset filters" onPress={() => onChange({ ...NO_FILTER, text: filter.text })} style={{ flex: 1 }} /> : null}
+        {hasActiveFilter(filter) || picked || filter.mode !== 'all' || tag ? <Button kind="quiet" label="Reset filters" onPress={() => { onTag(null); onChange({ ...NO_FILTER, text: filter.text }); }} style={{ flex: 1 }} /> : null}
         <Button label="Done" onPress={onClose} style={{ flex: 1 }} />
       </View>
     </Sheet>

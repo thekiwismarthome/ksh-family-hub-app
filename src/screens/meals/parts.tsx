@@ -120,32 +120,20 @@ export function SectionHead({ label, count, open, onToggle }: { label: string; c
     : body;
 }
 
-/** Tonight's dinner, with the progress through the week's dinners. */
-export function Tonight({ recipe, day, planned, servings, onCook, onPlan }: { recipe: Recipe | null; day: string; planned: number; servings: number | null; onCook(): void; onPlan(): void }) {
+/** Tonight's dinner on one slim card, with the week's dinner count beside the day. */
+export function Tonight({ recipe, day, planned, onCook, onPlan }: { recipe: Recipe | null; day: string; planned: number; servings: number | null; onCook(): void; onPlan(): void }) {
   const t = useTheme();
-  const min = recipe ? totalMinutes(recipe) : null;
   return (
-    <View style={{ backgroundColor: t.accent, borderRadius: 24, padding: 18, gap: 12 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text style={{ color: t.accentInk, fontSize: 12.5, fontWeight: '700' }}>Tonight · {day}</Text>
-        <Text style={{ color: t.accentInk, fontSize: 12.5, fontWeight: '700' }}>{planned} of 7 dinners planned</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: t.accent, borderRadius: 18, paddingVertical: 10, paddingLeft: 16, paddingRight: 10 }}>
+      <View style={{ flex: 1 }}>
+        <Text numberOfLines={1} style={{ color: t.accentInk, fontSize: 11.5, fontWeight: '700' }}>Tonight · {day} · {planned} of 7 planned</Text>
+        <Text numberOfLines={1} style={{ color: t.accentInk, fontSize: 18, fontWeight: '800' }}>{recipe ? recipe.name : 'Nothing planned'}</Text>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={{ flex: 1 }}>
-          <Text numberOfLines={2} style={{ color: t.accentInk, fontSize: 27, fontWeight: '800' }}>{recipe ? recipe.name : 'Nothing planned'}</Text>
-          <Text style={{ color: t.accentInk, fontSize: 13, fontWeight: '600' }}>
-            {recipe ? [min ? shortTime(min) : '', servings ? `serves ${servings}` : ''].filter(Boolean).join(' · ') : 'Pick a recipe for tonight'}
-          </Text>
-        </View>
-        <Pressable accessibilityRole="button" accessibilityLabel={recipe ? `Cook ${recipe.name}` : 'Plan tonight'} onPress={recipe ? onCook : onPlan}
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: t.accentInk, borderRadius: 999, paddingHorizontal: 22, paddingVertical: 12, opacity: pressed ? 0.8 : 1 })}>
-          {recipe ? <MaterialCommunityIcons name="play" size={18} color={t.accent} /> : null}
-          <Text style={{ color: t.accent, fontWeight: '800', fontSize: 15 }}>{recipe ? 'Cook' : 'Plan'}</Text>
-        </Pressable>
-      </View>
-      <View style={{ height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)', overflow: 'hidden' }}>
-        <View style={{ width: `${(planned / 7) * 100}%`, height: 4, backgroundColor: t.accentInk }} />
-      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel={recipe ? `Cook ${recipe.name}` : 'Plan tonight'} onPress={recipe ? onCook : onPlan}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: t.accentInk, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 9, opacity: pressed ? 0.8 : 1 })}>
+        {recipe ? <MaterialCommunityIcons name="play" size={16} color={t.accent} /> : null}
+        <Text style={{ color: t.accent, fontWeight: '800', fontSize: 14 }}>{recipe ? 'Cook' : 'Plan'}</Text>
+      </Pressable>
     </View>
   );
 }
