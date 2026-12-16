@@ -13,12 +13,15 @@ export type Entry =
   | { kind: 'chore'; chore: Chore; item: Item };
 
 export const CATEGORY_COLOURS: Record<Category, string> = {
-  school: '#4C8DFF', sport: '#2FBF71', medical: '#F0555B', reminder: '#F5A524', birthday: '#F06BA8', family: '#9B6BFF', other: '#8A8F98',
+  school: '#4a86f0', sport: '#f0903f', medical: '#e46d5e', reminder: '#6f80f2', birthday: '#cf6fb6', family: '#4fd1a1', other: '#8f7cf0',
 };
 export const CATEGORY_LABELS: Record<Category, string> = {
-  school: 'School', sport: 'Sport', medical: 'Medical', reminder: 'Reminder', birthday: 'Birthday', family: 'Family', other: 'Other',
+  school: 'School', sport: 'Sport', medical: 'Appointment', reminder: 'Reminder', birthday: 'Birthday', family: 'Family', other: 'Other',
 };
+/** The picture each type of event starts with. */
+export const CATEGORY_EMOJI: Record<Category, string> = { school: '🎒', sport: '⚽', medical: '🦷', reminder: '🔔', birthday: '🎂', family: '👨‍👩‍👧', other: '📌' };
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const WEEKDAYS_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export const monthTitle = (day: Day): string => { const p = parts(day); return `${MONTHS[p.month - 1]} ${p.year}`; };

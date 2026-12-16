@@ -15,6 +15,7 @@ import { listTotals } from '@/core/shopping-logic';
 import { ago } from '@/core/sync-address';
 import { useApp } from '@/data/app-context';
 import { useTheme } from '@/theme/theme';
+import { useWide } from '@/theme/layout';
 import { Text } from '@/components/text';
 
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
@@ -53,11 +54,12 @@ function Big({ n, words }: { n: number; words: string }) {
   return <Text style={{ color: t.text, fontSize: 34, fontWeight: '800' }}>{n}<Text style={{ color: t.muted, fontSize: 15, fontWeight: '600' }}> {words}</Text></Text>;
 }
 
-/** The tablet's home page, laid out like the hub's home in Home Assistant. */
-export function WideHome() {
+/** The home page, laid out like the hub's home in Home Assistant: a greeting, a card for each part, then "Your hub". Phones and tablets share it. */
+export function HomeScreen() {
   const t = useTheme();
   const router = useRouter();
   const goTo = useGoTo();
+  const wide = useWide();
   const { people, person, choresData, shoppingData, calendarData, recipesData, today, sync, syncStatus, household, haEvents } = useApp();
   const [who, setWho] = useState(false);
   const viewer = person ? { id: person.id, role: person.role } : null;
@@ -137,9 +139,9 @@ export function WideHome() {
         </View>
 
         <Text style={{ color: t.muted, fontSize: 13, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase', marginTop: 8 }}>Your hub</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 20, columnGap: 6 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 20, columnGap: wide ? 6 : 0 }}>
           {hub.map(h => (
-            <Pressable key={h.path} accessibilityRole="button" accessibilityLabel={h.label} onPress={() => goTo(h.path)} style={({ pressed }) => ({ width: 96, alignItems: 'center', gap: 8, opacity: pressed ? 0.7 : 1 })}>
+            <Pressable key={h.path} accessibilityRole="button" accessibilityLabel={h.label} onPress={() => goTo(h.path)} style={({ pressed }) => ({ width: wide ? 96 : '25%', alignItems: 'center', gap: 8, opacity: pressed ? 0.7 : 1 })}>
               <View style={{ width: 54, height: 54, borderRadius: 17, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center' }}>
                 <MaterialCommunityIcons name={h.icon} size={28} color={t.muted} />
               </View>

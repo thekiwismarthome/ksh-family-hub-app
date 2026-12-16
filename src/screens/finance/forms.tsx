@@ -22,9 +22,11 @@ export function MoneySheet({ target, onClose }: { target: Target; onClose(): voi
   const [bank, setBank] = useState('');
   const [note, setNote] = useState('');
   const [bad, setBad] = useState<string | null>(null);
-  useEffect(() => { if (target) { setAccount(target.mode === 'move' ? 'bank' : 'cash'); setAmount(''); setCash(''); setBank(''); setNote(''); setBad(null); } }, [target]);
+  const [pid, setPid] = useState('');
+  useEffect(() => { if (target) { setPid(target.personId); setAccount(target.mode === 'move' ? 'bank' : 'cash'); setAmount(''); setCash(''); setBank(''); setNote(''); setBad(null); } }, [target]);
   if (!target) return null;
-  const who = people.find(p => p.id === target.personId);
+  const kids = people.filter(p => p.role === 'child');
+  const who = people.find(p => p.id === pid);
   const cur = catalog.currency ? ` (${catalog.currency})` : '';
 
   const save = async () => {
@@ -33,17 +35,25 @@ export function MoneySheet({ target, onClose }: { target: Target; onClose(): voi
     if (target.mode === 'spend') {
       const c = cash.trim() ? toCents(cash) : 0, b = bank.trim() ? toCents(bank) : 0;
       if (c === null || b === null) return setBad('Type the amounts like 4.50');
-      done = await spend(target.personId, c, b, note);
+      done = await spend(pid, c, b, note);
     } else {
       const c = toCents(amount);
       if (c === null) return setBad('Type the amount like 4.50');
-      done = target.mode === 'in' ? await moneyIn(target.personId, account, c, note) : await move(target.personId, account, account === 'cash' ? 'bank' : 'cash', c);
+      done = target.mode === 'in' ? await moneyIn(pid, account, c, note) : await move(pid, account, account === 'cash' ? 'bank' : 'cash', c);
     }
     if (done) onClose();
   };
 
   return (
-    <Sheet visible onClose={onClose} title={`${TITLES[target.mode]}${who ? ` · ${displayName(who)}` : ''}`}>
+    <Sheet visible onClose={onClose} title={TITLES[target.mode]}>
+      {kids.length > 1 ? (
+        <View style={{ gap: 8 }}>
+          <Label>{target.mode === 'spend' ? 'Whose money' : 'For'}</Label>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {kids.map(k => <Chip key={k.id} label={displayName(k)} person={k} color={k.color} on={pid === k.id} onPress={() => setPid(k.id)} />)}
+          </View>
+        </View>
+      ) : who ? <Body muted>{displayName(who)}</Body> : null}
       {target.mode === 'in' ? (
         <View style={{ gap: 8 }}>
           <Label>Into</Label>

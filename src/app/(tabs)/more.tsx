@@ -1,20 +1,21 @@
+// More: the rest of the hub's sections as a grid of big tiles, as the hub's "More" sheet shows them.
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
 import { Pressable, ScrollView, View } from 'react-native';
-import { Card, Screen } from '@/components/ui';
+import { Screen } from '@/components/ui';
 import { useTheme } from '@/theme/theme';
 import { openTimers } from '@/components/timers';
 import { Text } from '@/components/text';
 
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
-const ITEMS: { label: string; hint: string; icon: IconName; href?: Href; open?: () => void }[] = [
-  { label: 'Cooking timers', hint: 'Several at once; they go off even when the app is closed', icon: 'timer-outline', open: openTimers },
-  { label: 'Calendar', hint: 'Family events, with chores alongside', icon: 'calendar-month', href: '/calendar' },
-  { label: 'Finance', hint: 'Pocket money and spending', icon: 'piggy-bank', href: '/finance' },
-  { label: "Kids' screen", hint: 'A big, bright screen for one child', icon: 'rocket-launch', href: '/kids' },
-  { label: 'People & guests', hint: 'Who is in the family', icon: 'account-multiple', href: '/people' },
-  { label: 'Home Assistant', hint: 'Keep this app in step with your home, near or far', icon: 'home-assistant', href: '/homeassistant' },
-  { label: 'Settings', hint: 'Theme, light and dark', icon: 'cog', href: '/settings' },
+const ITEMS: { label: string; icon: IconName; href?: Href; open?: () => void }[] = [
+  { label: 'Calendar', icon: 'calendar-month-outline', href: '/calendar' },
+  { label: 'Finance', icon: 'piggy-bank-outline', href: '/finance' },
+  { label: 'Timers', icon: 'timer-outline', open: openTimers },
+  { label: "Kids' screen", icon: 'rocket-launch-outline', href: '/kids' },
+  { label: 'People', icon: 'account-multiple-outline', href: '/people' },
+  { label: 'Home Assistant', icon: 'home-assistant', href: '/homeassistant' },
+  { label: 'Settings', icon: 'cog-outline', href: '/settings' },
 ];
 
 export default function More() {
@@ -22,22 +23,18 @@ export default function More() {
   const router = useRouter();
   return (
     <Screen title="More">
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
-        <Card style={{ paddingVertical: 6 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 28 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 26 }}>
           {ITEMS.map(i => (
-            <Pressable key={i.label} accessibilityRole="button" onPress={() => (i.open ? i.open() : i.href && router.push(i.href))}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, opacity: pressed ? 0.7 : 1 })}>
-              <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center' }}>
-                <MaterialCommunityIcons name={i.icon} size={24} color={t.muted} />
+            <Pressable key={i.label} accessibilityRole="button" accessibilityLabel={i.label} onPress={() => (i.open ? i.open() : i.href && router.push(i.href))}
+              style={({ pressed }) => ({ width: '25%', alignItems: 'center', gap: 9, opacity: pressed ? 0.7 : 1 })}>
+              <View style={{ width: 54, height: 54, borderRadius: 17, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                <MaterialCommunityIcons name={i.icon} size={28} color={t.muted} />
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: t.text, fontSize: 16, fontWeight: '700' }}>{i.label}</Text>
-                <Text style={{ color: t.muted, fontSize: 13 }}>{i.hint}</Text>
-              </View>
-              <MaterialCommunityIcons name="chevron-right" size={22} color={t.muted} />
+              <Text numberOfLines={2} style={{ color: t.text, fontSize: 12.5, fontWeight: '700', textAlign: 'center' }}>{i.label}</Text>
             </Pressable>
           ))}
-        </Card>
+        </View>
       </ScrollView>
     </Screen>
   );

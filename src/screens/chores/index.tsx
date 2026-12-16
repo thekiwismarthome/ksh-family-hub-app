@@ -11,7 +11,7 @@ import { displayName } from '@/core/people';
 import { useApp } from '@/data/app-context';
 import { useTheme } from '@/theme/theme';
 import { useWide } from '@/theme/layout';
-import { Square, type IconName } from '@/screens/meals/parts';
+import { HubTabs, type HubTab } from '@/components/hub-tabs';
 import { ORANGE } from './hub-bits';
 import { ChoreListTab } from './list';
 import { PointsTab } from './points';
@@ -20,7 +20,7 @@ import { SettingsTab } from './settings';
 import { TodayTab } from './today';
 
 type Tab = 'today' | 'chores' | 'routines' | 'points' | 'settings';
-const TABS: { id: Tab; label: string; icon: IconName }[] = [
+const TABS: HubTab<Exclude<Tab, 'settings'>>[] = [
   { id: 'today', label: 'Today', icon: 'calendar-check-outline' },
   { id: 'chores', label: 'Chores', icon: 'format-list-checks' },
   { id: 'routines', label: 'Routines', icon: 'weather-sunny' },
@@ -41,25 +41,10 @@ export function ChoresScreen() {
 
   const waiting = waitingForAdult(choresData);
   const toApprove = person?.role === 'adult' ? waiting.chores.length + waiting.rewards.length : 0;
-  const pill = (x: { id: Tab; label: string; icon: IconName }) => (
-    <Pressable key={x.id} accessibilityRole="tab" accessibilityState={{ selected: true }} onPress={() => setTab(x.id)}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, height: 40, justifyContent: 'center', borderRadius: 999, backgroundColor: t.accent }}>
-      <Text style={{ color: t.accentInk, fontWeight: '800', fontSize: 14 }}>{x.label}</Text>
-    </Pressable>
-  );
 
   return (
     <Screen title="Chores" max={wide ? 840 : undefined}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingBottom: 6 }}>
-        {TABS.map(x => tab === x.id ? pill(x) : <Square key={x.id} icon={x.icon} label={x.label} onPress={() => setTab(x.id)} />)}
-        <View style={{ flex: 1 }} />
-        {tab === 'settings'
-          ? <Pressable accessibilityRole="tab" accessibilityState={{ selected: true }} onPress={() => setTab('settings')}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, height: 40, justifyContent: 'center', borderRadius: 999, backgroundColor: t.accent }}>
-              <Text style={{ color: t.accentInk, fontWeight: '800', fontSize: 14 }}>Settings</Text>
-            </Pressable>
-          : <Square icon="cog-outline" label="Settings" onPress={() => setTab('settings')} />}
-      </View>
+      <HubTabs<Exclude<Tab, 'settings'>> tabs={TABS} value={tab} onChange={setTab} settings />
       <ScrollView key={tab} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
         {!people.length ? (
           <Card style={{ gap: 10 }}>
