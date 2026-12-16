@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import copy
+import datetime
 import importlib.util
 import json
 import sys
@@ -161,6 +162,12 @@ async def test_command(msg):
         S["people"]._people.append({"id": msg["ref"], "name": msg["name"], "emoji": "🙂", "color": COLOURS[0], "role": msg.get("role", "adult"), "user_id": msg.get("user_id"),
                                     "preferred_name": "", "photo": None, "pin_salt": None, "pin_hash": None, "notify": None, "created_at": _now()})
         await S["people"].save()
+    elif op == "add_chore":
+        S["chores"].data["chores"].append({"id": msg["ref"], **chores_logic.clean_chore(msg["chore"], datetime.date.fromisoformat(msg["today"]))})
+        await S["chores"].async_save()
+    elif op == "add_routine":
+        S["chores"].data["routines"].append({"id": msg["ref"], **chores_logic.clean_routine(msg["routine"])})
+        await S["chores"].async_save()
     elif op == "add_state":
         STATES.append({"entity_id": msg["entity_id"], "state": "home", "attributes": msg["attributes"]})
     elif op == "add_list":

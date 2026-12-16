@@ -40,14 +40,14 @@ export function dayView(data: ChoresData, day: Day, today: Day, filter: string |
 
 export type RoutineCard = { routine: Routine; person: Person; steps: Step[]; doneIds: string[]; completed: boolean; doneCount: number };
 
-/** One card for each person a routine is for (a routine for "anyone" gets a card for each child and adult). */
-export function routineCards(data: ChoresData, people: Person[], day: Day, filter: string | null): RoutineCard[] {
+/** One card for each person a routine is for (a routine for "anyone" gets a card for each child and adult). A routine with no steps on `day` is left out unless `all`. */
+export function routineCards(data: ChoresData, people: Person[], day: Day, filter: string | null, all = false): RoutineCard[] {
   const runs = dayRuns(data, day);
   const out: RoutineCard[] = [];
   for (const routine of data.routines) {
     if (routine.active === false) continue;
     const steps = stepsForDay(routine, day);
-    if (!steps.length) continue;
+    if (!steps.length && !all) continue;
     const who = routine.assignees.length ? people.filter(p => routine.assignees.includes(p.id)) : people.filter(p => p.role !== 'guest');
     for (const person of who) {
       if (filter && person.id !== filter) continue;
@@ -97,4 +97,23 @@ export function repeatText(rec: Chore['recurrence']): string {
   if (rec.type === 'weekly') return `${rec.any ? 'Once each week, any of ' : 'Weekly on '}${on(rec.days)}`;
   const unit = rec.every === 1 ? rec.unit : `${rec.every} ${rec.unit}s`;
   return `Every ${unit}${rec.days?.length ? ` on ${on(rec.days)}` : ''}${rec.any ? ' (any of those days)' : ''}`;
+}
+
+/** How often a chore comes round, in the words the hub's chore list uses ("Daily", "Weekly: Mon, Wed", "Once each weekend"). */
+export function recurrenceText(recurrence: Chore['recurrence']): string {
+  const rec = recurrence as { type: string; days?: number[]; any?: boolean; every?: number; unit?: string; date?: string };
+  const days = (rec.days ?? []).map(d => SHORT_DAYS[d]).join(', ');
+  const every = rec.every ?? 1;
+  if (rec.any) {
+    const weekend = (rec.days ?? []).length === 2 && !!rec.days?.includes(5) && !!rec.days?.includes(6);
+    if (rec.type === 'custom' && every > 1) return weekend ? `One weekend in every ${every}` : `Once every ${every} weeks: ${days}`;
+    return weekend ? 'Once each weekend' : `Once a week, any of: ${days}`;
+  }
+  if (rec.type === 'weekly') return days ? `Weekly: ${days}` : 'Weekly';
+  if (rec.type === 'once') return `Once, ${rec.date}`;
+  if (rec.type === 'custom') {
+    const unit = rec.unit || 'day';
+    return `Every ${every > 1 ? `${every} ${unit}s` : unit}${unit === 'week' && days ? `: ${days}` : ''}`;
+  }
+  return 'Daily';
 }

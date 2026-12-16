@@ -1,43 +1,52 @@
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
-import { Body, Button, Card, Faces, Title } from '@/components/ui';
+import { View } from 'react-native';
 import type { Chore } from '@/core/chores-logic';
-import { choreIsFor, repeatText } from '@/core/chores-view';
+import { recurrenceText } from '@/core/chores-view';
 import { displayName } from '@/core/people';
 import { useApp } from '@/data/app-context';
 import { useTheme } from '@/theme/theme';
-import { ChoreForm } from './forms';
-import { AddChore } from './templates';
 import { Text } from '@/components/text';
+import { ChoreForm } from './forms';
+import { SeasonalSheet, AddChore } from './templates';
+import { Empty, GOLD, H3, LinkButton, ListCard, Muted, Primary, Row, WhoFaces } from './hub-bits';
 
 /** Every chore there is, whenever it is due. Adults tap one to change it. */
-export function ChoreListTab({ filter }: { filter: string | null }) {
+export function ChoreListTab() {
   const t = useTheme();
   const { choresData, people, person } = useApp();
   const [editing, setEditing] = useState<Chore | null | undefined>(undefined);
   const [adding, setAdding] = useState(false);
+  const [seasonal, setSeasonal] = useState(false);
   const isAdult = person?.role === 'adult';
-  const chores = choresData.chores.filter(c => c.active !== false && choreIsFor(c, filter)).sort((a, b) => a.name.localeCompare(b.name));
+  const chores = choresData.chores.filter(c => c.active !== false);
   return (
-    <View style={{ gap: 10 }}>
-      {isAdult ? <Button label="Add a chore" onPress={() => setAdding(true)} /> : null}
+    <View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <H3>All chores</H3>
+        {isAdult ? <Primary icon="plus" label="Add chore" onPress={() => setAdding(true)} style={{ marginTop: 10 }} /> : null}
+      </View>
+      {chores.length ? (
+        <ListCard>
+          {chores.map((c, n) => {
+            const who = people.filter(p => c.assignees.includes(p.id));
+            return (
+              <Row key={c.id} last={n === chores.length - 1} who={who[0] ?? null} lead={<WhoFaces people={who} />} emoji={c.emoji} title={c.name}
+                sub={`${who.length ? who.map(displayName).join(', ') : 'Anyone'} · ${recurrenceText(c.recurrence)}${c.due_time ? ` · ${c.due_time}` : ''}`}
+                onPress={isAdult ? () => setEditing(c) : undefined} label={isAdult ? `Edit ${c.name}` : undefined}
+                right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Text style={{ color: GOLD, fontWeight: '800' }}>{c.points} ★</Text>
+                  {isAdult ? <MaterialCommunityIcons name="chevron-right" size={22} color={t.muted} /> : null}
+                </View>} />
+            );
+          })}
+        </ListCard>
+      ) : (
+        <Empty emoji="🧹" text="No chores yet." action={isAdult ? <Primary label="Add the first one" onPress={() => setAdding(true)} /> : undefined} />
+      )}
+      {isAdult ? <LinkButton icon="sprout-outline" label="Seasonal jobs" onPress={() => setSeasonal(true)} /> : <Muted>Only an adult can add or change chores.</Muted>}
       <AddChore open={adding} onClose={() => setAdding(false)} />
-      {chores.map(c => {
-        const who = people.filter(p => c.assignees.includes(p.id));
-        return (
-          <Pressable key={c.id} disabled={!isAdult} onPress={() => setEditing(c)} accessibilityRole={isAdult ? 'button' : undefined} accessibilityLabel={isAdult ? `Edit ${c.name}` : c.name}>
-            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}>
-              <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 22 }}>{c.emoji}</Text></View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: t.text, fontSize: 16, fontWeight: '700' }}>{c.name}</Text>
-                <Text style={{ color: t.muted, fontSize: 12.5 }}>{[who.length ? who.map(displayName).join(', ') : 'Anyone', repeatText(c.recurrence), c.due_time ? `by ${c.due_time}` : null, c.points ? `+${c.points} ★` : null].filter(Boolean).join(' · ')}</Text>
-              </View>
-              {who.length ? <Faces people={who} size={28} /> : null}
-            </Card>
-          </Pressable>
-        );
-      })}
-      {!chores.length ? <Card style={{ gap: 6 }}><Title>No chores yet</Title><Body muted>{isAdult ? 'Add the first chore to get started.' : 'A grown-up has not added any chores yet.'}</Body></Card> : null}
+      <SeasonalSheet visible={seasonal} onClose={() => setSeasonal(false)} />
       <ChoreForm chore={editing} onClose={() => setEditing(undefined)} />
     </View>
   );

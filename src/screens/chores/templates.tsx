@@ -10,6 +10,7 @@ import { useTheme } from '@/theme/theme';
 import { useActions } from './actions';
 import { ChoreForm, RoutineForm } from './forms';
 import { Text } from '@/components/text';
+import { H3, LinkButton, ListCard, Mini, Row } from './hub-bits';
 
 /** A line to tap: a picture, a name, a few words, and an arrow or buttons. */
 function Line({ emoji, name, hint, onPress, right }: { emoji: string; name: string; hint?: string; onPress?: () => void; right?: React.ReactNode }) {
@@ -90,18 +91,24 @@ export function SeasonalCard() {
   const [notice, setNotice] = useState<string | null>(null);
   if (person?.role !== 'adult' || !s.enabled) return null;
   const now = suggestions(s.handled, s.today, s.north);
+  const shown = now.slice(0, 3);
   return (
-    <View style={{ gap: 8 }}>
-      {now.length ? <Text style={{ color: t.muted, fontSize: 12, fontWeight: '800', letterSpacing: 0.5, textTransform: 'uppercase' }}>In season now · {now.length}</Text> : null}
-      {now.slice(0, 3).map(j => (
-        <Line key={j.id} emoji={j.emoji} name={j.name} hint={j.hint} right={
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button label="+" onPress={() => { void s.add(j).then(date => { if (date) setNotice(`${j.name}: added for ${dayLabel(date, s.today)}.`); }); }} style={{ paddingVertical: 6, paddingHorizontal: 16 }} />
-            <Button kind="quiet" label="✕" onPress={() => { void s.mark(j.id, 'skipped'); }} style={{ paddingVertical: 6, paddingHorizontal: 14 }} />
-          </View>} />
-      ))}
-      {notice ? <Text accessibilityLiveRegion="polite" style={{ color: t.muted, fontSize: 13 }}>{notice}</Text> : null}
-      <Button kind="quiet" label="🌱 All seasonal jobs" onPress={() => setAll(true)} style={{ paddingVertical: 8 }} />
+    <View>
+      {now.length ? <H3 count={now.length}>In season now</H3> : null}
+      {shown.length ? (
+        <ListCard>
+          {shown.map((j, n) => (
+            <Row key={j.id} last={n === shown.length - 1} emoji={j.emoji} title={j.name} sub={j.hint}
+              right={
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <Mini ok round icon="plus" a11y={`Add ${j.name} as a chore`} onPress={() => { void s.add(j).then(date => { if (date) setNotice(`${j.name}: added for ${dayLabel(date, s.today)}.`); }); }} />
+                  <Mini round icon="close" a11y={`Not this year: ${j.name}`} onPress={() => { void s.mark(j.id, 'skipped'); }} />
+                </View>} />
+          ))}
+        </ListCard>
+      ) : null}
+      {notice ? <Text accessibilityLiveRegion="polite" style={{ color: t.muted, fontSize: 13, marginTop: 6 }}>{notice}</Text> : null}
+      <LinkButton icon="sprout-outline" label="All seasonal jobs" onPress={() => setAll(true)} />
       <SeasonalSheet visible={all} onClose={() => setAll(false)} />
     </View>
   );
