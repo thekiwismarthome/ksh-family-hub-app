@@ -1,156 +1,168 @@
 import { useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
-import { Body, Button, Chip, Faces, Field, Label, Sheet, Stepper, Toggle } from '@/components/ui';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Sheet } from '@/components/ui';
 import { EmojiPicker } from '@/components/emoji-picker';
-import { CATEGORIES, type CalEvent, type Occurrence } from '@/core/calendar-logic';
-import { CATEGORY_COLOURS, CATEGORY_LABELS, REMIND_CHOICES, WEEKDAYS, remindText, shiftDay, spanText, timeText } from '@/core/calendar-view';
-import { DatePick, longDay } from '@/components/date-pick';
-import { formatTime } from '@/core/chores-view';
-import { displayName } from '@/core/people';
+import { Actions, Chips, DateField, Group, Hint, HubChip, Input, PeopleChips, RoundStepper, Seg, Select, SwitchRow } from '@/components/hub-form';
+import { CATEGORIES, type CalEvent, type Category, type Repeat } from '@/core/calendar-logic';
+import { CATEGORY_EMOJI, CATEGORY_LABELS, REMIND_CHOICES, WEEKDAYS, remindText, spanText, timeText, type Entry } from '@/core/calendar-view';
+import { dayLabel, formatTime } from '@/core/chores-view';
+import { weekday } from '@/core/dates';
 import { useApp } from '@/data/app-context';
 import { useTheme } from '@/theme/theme';
+import { Primary } from '@/screens/chores/hub-bits';
 import { useCalendarActions } from './actions';
+import { entryInfo } from './rows';
 import { Text } from '@/components/text';
 
-const EVENT_ICONS = ['📌', '🏫', '⚽', '🦷', '🎂', '🎉', '🏊', '🛒', '✈️', '🎭', '📚', '🏥'];
-type Repeating = 'none' | 'daily' | 'weekly' | 'custom' | 'yearly';
-
-const confirm = (title: string, message: string, onYes: () => void) =>
-  Alert.alert(title, message, [{ text: 'Keep', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: onYes }]);
+const EVENT_EMOJIS = ['🎒', '📚', '⚽', '🏉', '🏊', '🎾', '🎹', '🎨', '🩰', '🦷', '🩺', '💉', '🔔', '🎂', '🎁', '🎉', '✈️', '🏖️', '🚗', '🛒', '👨‍👩‍👧', '🐶', '📌', '📞'];
+type Kind = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'custom';
+const KINDS: readonly (readonly [Kind, string])[] = [['none', "Doesn't repeat"], ['daily', 'Every day'], ['weekly', 'Every week'], ['monthly', 'Every month'], ['yearly', 'Every year'], ['custom', 'Custom']];
+// "Every month" is kept as a custom repeat of one month, as the hub does
+const kindOf = (rep: Repeat): Kind => (rep.type === 'custom' && rep.unit === 'month' && rep.every === 1 ? 'monthly' : rep.type);
 
 /** Make an event (event is null, `day` is where it starts) or change one. `undefined` keeps the sheet closed. */
-export function EventForm({ event, day, onClose }: { event: CalEvent | null | undefined; day: string; onClose(): void }) {
+export function EventForm({ event, day, onClose, onSaved }: { event: CalEvent | null | undefined; day: string; onClose(): void; onSaved?: (day: string) => void }) {
   const { people } = useApp();
   const { add, update, remove } = useCalendarActions();
   const [f, setF] = useState<any>({});
-  const [repeat, setRepeat] = useState<Repeating>('none');
   const set = (patch: Record<string, unknown>) => setF((x: any) => ({ ...x, ...patch }));
+  const setRep = (patch: Record<string, unknown>) => setF((x: any) => ({ ...x, rep: { ...x.rep, ...patch } }));
 
   useEffect(() => {
     if (event === undefined) return;
-    const rep: any = event?.repeat ?? { type: 'none' };
-    setRepeat(rep.type);
     setF({
       title: event?.title ?? '', emoji: event?.emoji ?? '📌', category: event?.category ?? 'other', people: event?.people ?? [],
-      date: event?.date ?? day, several: !!event?.end_date, endDate: event?.end_date ?? event?.date ?? day,
-      allDay: event?.all_day ?? true, start: event?.start_time ?? '', end: event?.end_time ?? '',
-      days: rep.days ?? [], every: rep.every ?? 2, unit: rep.unit ?? 'week', until: rep.until,
+      date: event?.date ?? day, endDate: event?.end_date ?? '', allDay: event?.all_day ?? true,
+      start: event?.start_time ?? '09:00', end: event?.end_time ?? '', rep: event?.repeat ?? { type: 'none' },
       location: event?.location ?? '', notes: event?.notes ?? '', remind: event?.remind ?? null,
     });
   }, [event, day]);
   if (event === undefined) return null;
 
+  const rep: Repeat = f.rep ?? { type: 'none' };
+  const kind = kindOf(rep);
+  const date: string = f.date || day;
+  const days: number[] = ('days' in rep && rep.days) || [];
+  const byWeek = kind === 'weekly' || (kind === 'custom' && (rep as any).unit === 'week');
+
+  const setKind = (next: Kind) => {
+    const until = (rep as any).until;
+    const picked = days.length ? days : [weekday(date)];
+    const made: any = next === 'weekly' ? { type: 'weekly', days: picked } : next === 'monthly' ? { type: 'custom', every: 1, unit: 'month' }
+      : next === 'custom' ? { type: 'custom', every: 2, unit: 'week', days: picked } : { type: next };
+    set({ rep: next !== 'none' && until ? { ...made, until } : made });
+  };
+  const pickCategory = (c: Category) => {
+    const own = f.emoji !== CATEGORY_EMOJI[f.category as Category] && f.emoji !== '📌'; // keep an emoji they picked themselves
+    set({ category: c, emoji: own ? f.emoji : CATEGORY_EMOJI[c], ...(c === 'birthday' && rep.type === 'none' ? { rep: { type: 'yearly' } } : null) });
+  };
+
   const save = async () => {
-    const rep: Record<string, unknown> = { type: repeat };
-    if (repeat === 'weekly' || (repeat === 'custom' && f.unit === 'week')) rep.days = f.days;
-    if (repeat === 'custom') { rep.every = f.every; rep.unit = f.unit; }
-    if (repeat !== 'none' && f.until) rep.until = f.until;
+    const made: any = { ...rep };
+    if (!made.until) delete made.until;
+    if (byWeek && !days.length) made.days = [weekday(date)];
     const raw = {
-      title: f.title, emoji: f.emoji, category: f.category, people: f.people, date: f.date,
-      end_date: repeat === 'none' && f.several ? f.endDate : null, all_day: f.allDay,
-      start_time: f.allDay ? null : f.start, end_time: f.allDay ? null : f.end || null, repeat: rep,
+      title: f.title, emoji: f.emoji, category: f.category, people: f.people, date,
+      end_date: made.type === 'none' && f.endDate && f.endDate > date ? f.endDate : null, all_day: f.allDay,
+      start_time: f.allDay ? null : f.start, end_time: f.allDay ? null : f.end || null, repeat: made,
       location: f.location, notes: f.notes, remind: f.remind,
     };
     const res = event ? await update(event.id, raw) : await add(raw);
-    if (res) onClose();
+    if (res) { onSaved?.(date); onClose(); }
+  };
+  const del = () => {
+    if (!event) return;
+    Alert.alert('Delete this event?', event.repeat.type === 'none' ? event.title : `"${event.title}" and every time it repeats.`,
+      [{ text: 'Keep', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { void remove(event.id).then(ok => { if (ok) onClose(); }); } }]);
   };
 
+  const oneDay = kind === 'none' && f.allDay;
+  // a reminder set to a time that is not on the list (set before this list changed, say) stays on offer
+  const reminders = REMIND_CHOICES.some(r => r.minutes === f.remind) || f.remind === undefined ? REMIND_CHOICES : [...REMIND_CHOICES, { minutes: f.remind as number, label: remindText(f.remind) }];
+
   return (
-    <Sheet visible onClose={onClose} title={event ? 'Change event' : 'New event'} full>
-      <Field label="Title" value={f.title ?? ''} onChangeText={title => set({ title })} placeholder="e.g. Dentist, School trip" maxLength={80} autoCapitalize="sentences" />
-      <EmojiPicker value={f.emoji ?? ''} onChange={emoji => set({ emoji })} quick={EVENT_ICONS} />
-      <View style={{ gap: 8 }}>
-        <Label>Kind</Label>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {CATEGORIES.map(c => <Chip key={c} label={CATEGORY_LABELS[c]} on={f.category === c} color={CATEGORY_COLOURS[c]} onPress={() => set({ category: c })} />)}
-        </View>
-      </View>
-      <DatePick label={repeat === 'none' ? 'Starts' : 'First day'} value={f.date ?? day} onChange={date => set({ date, endDate: f.endDate < date ? date : f.endDate })} />
-      <Toggle label="All day" value={!!f.allDay} onChange={allDay => set({ allDay })} />
+    <Sheet visible onClose={onClose} title={event ? 'Edit event' : 'New event'} full>
+      <Input label="Title" value={f.title ?? ''} onChangeText={title => set({ title })} placeholder="e.g. Swimming lessons" maxLength={80} autoCapitalize="sentences" />
+      <Group label="Type">
+        <Chips>{CATEGORIES.map(c => <HubChip key={c} label={`${CATEGORY_EMOJI[c]} ${CATEGORY_LABELS[c]}`} on={f.category === c} onPress={() => pickCategory(c)} />)}</Chips>
+      </Group>
+      <EmojiPicker label="Picture" value={f.emoji ?? ''} onChange={emoji => set({ emoji })} quick={EVENT_EMOJIS} />
+      <Group label="Who is it for">
+        <PeopleChips people={people} value={f.people ?? []} onChange={p => set({ people: p })} all="Everyone" />
+      </Group>
+      <SwitchRow label="All day" value={!!f.allDay} onChange={allDay => set({ allDay })} />
+      <DateField label={oneDay ? 'Starts' : 'Date'} value={date} onChange={v => set({ date: v })} />
+      {oneDay ? <DateField label="Ends" note="(optional, for a trip or camp)" value={f.endDate || null} min={date} onChange={endDate => set({ endDate })} onClear={() => set({ endDate: '' })} /> : null}
       {!f.allDay ? (
-        <View style={{ flexDirection: 'row', gap: 12 }}>
-          <View style={{ flex: 1 }}><Field label="Starts at" value={f.start ?? ''} onChangeText={v => set({ start: formatTime(v) })} placeholder="15:30" keyboardType="number-pad" /></View>
-          <View style={{ flex: 1 }}><Field label="Ends at (optional)" value={f.end ?? ''} onChangeText={v => set({ end: formatTime(v) })} placeholder="16:30" keyboardType="number-pad" /></View>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flex: 1 }}><Input label="From" value={f.start ?? ''} onChangeText={v => set({ start: formatTime(v) })} placeholder="15:30" keyboardType="number-pad" /></View>
+          <View style={{ flex: 1 }}><Input label="To" note="(optional)" value={f.end ?? ''} onChangeText={v => set({ end: formatTime(v) })} placeholder="16:30" keyboardType="number-pad" /></View>
         </View>
       ) : null}
-      <View style={{ gap: 8 }}>
-        <Label>Repeats</Label>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {([['none', 'Never'], ['daily', 'Every day'], ['weekly', 'Some days'], ['custom', 'Every few…'], ['yearly', 'Every year']] as const).map(([id, label]) => <Chip key={id} label={label} on={repeat === id} onPress={() => setRepeat(id)} />)}
-        </View>
-        {(repeat === 'weekly' || (repeat === 'custom' && f.unit === 'week')) ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            {WEEKDAYS.map((d, i) => <Chip key={d} label={d} on={(f.days ?? []).includes(i)} onPress={() => set({ days: (f.days ?? []).includes(i) ? f.days.filter((x: number) => x !== i) : [...(f.days ?? []), i].sort() })} />)}
-          </View>
-        ) : null}
-        {repeat === 'custom' ? (
-          <View style={{ gap: 10 }}>
-            <Stepper label="Every" value={f.every ?? 2} onChange={every => set({ every })} min={1} max={365} />
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {(['day', 'week', 'month'] as const).map(u => <Chip key={u} label={`${u}s`} on={f.unit === u} onPress={() => set({ unit: u })} />)}
-            </View>
-          </View>
-        ) : null}
-        {repeat !== 'none' ? (
-          <>
-            <Toggle label="Stops on a date" value={!!f.until} onChange={on => set({ until: on ? shiftDay(f.date, 'month', 3) : undefined })} />
-            {f.until ? <DatePick label="Last day" value={f.until} onChange={until => set({ until })} /> : null}
-          </>
-        ) : null}
-      </View>
-      {repeat === 'none' ? (
+      <Select<Kind> label="Repeats" options={KINDS} value={kind} onChange={setKind} />
+      {kind === 'custom' ? (
         <>
-          <Toggle label="Lasts several days" value={!!f.several} onChange={several => set({ several })} />
-          {f.several ? <DatePick label="Last day" value={f.endDate ?? f.date} onChange={endDate => set({ endDate })} /> : null}
+          <RoundStepper label="Every" value={(rep as any).every ?? 2} onChange={every => setRep({ every })} min={1} max={365} />
+          <Seg<'day' | 'week' | 'month'> options={[['day', 'days'], ['week', 'weeks'], ['month', 'months']]} value={(rep as any).unit} onChange={unit => setRep({ unit })} />
         </>
       ) : null}
-      <View style={{ gap: 8 }}>
-        <Label>Who is it for?</Label>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <Chip label="Everyone" on={!(f.people ?? []).length} onPress={() => set({ people: [] })} />
-          {people.map(p => <Chip key={p.id} label={displayName(p)} person={p} on={(f.people ?? []).includes(p.id)} color={p.color}
-            onPress={() => set({ people: (f.people ?? []).includes(p.id) ? f.people.filter((x: string) => x !== p.id) : [...(f.people ?? []), p.id] })} />)}
-        </View>
-      </View>
-      <Field label="Where (optional)" value={f.location ?? ''} onChangeText={location => set({ location })} maxLength={100} autoCapitalize="sentences" />
-      <Field label="Notes (optional)" value={f.notes ?? ''} onChangeText={notes => set({ notes })} maxLength={300} multiline autoCapitalize="sentences" />
-      <View style={{ gap: 8 }}>
-        <Label>Remind me</Label>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {REMIND_CHOICES.map(r => <Chip key={String(r.minutes)} label={r.label} on={f.remind === r.minutes} onPress={() => set({ remind: r.minutes })} />)}
-        </View>
-        <Body muted style={{ fontSize: 12, lineHeight: 16 }}>{f.remind === null || f.remind === undefined ? '' : `${remindText(f.remind)}${f.allDay ? ' (all day events remind at 8:00)' : ''}`}</Body>
-      </View>
-      <View style={{ gap: 10 }}>
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button kind="quiet" label="Cancel" onPress={onClose} style={{ flex: 1 }} />
-          <Button label="Save" onPress={save} style={{ flex: 1 }} />
-        </View>
-        {event ? <Button kind="danger" label="Delete" onPress={() => confirm('Delete this event?', event.repeat.type === 'none' ? event.title : `"${event.title}" and every time it repeats.`, async () => { if (await remove(event.id)) onClose(); })} /> : null}
-      </View>
+      {byWeek ? (
+        <Chips>{WEEKDAYS.map((d, i) => <HubChip key={d} label={d} on={days.includes(i)} onPress={() => setRep({ days: days.includes(i) ? days.filter(x => x !== i) : [...days, i].sort() })} />)}</Chips>
+      ) : null}
+      {kind !== 'none' ? <DateField label="Repeats until" note="(optional, like the end of the term)" value={(rep as any).until ?? null} min={date} onChange={until => setRep({ until })} onClear={() => setRep({ until: undefined })} /> : null}
+      <Input label="Location" note="(optional)" value={f.location ?? ''} onChangeText={location => set({ location })} maxLength={100} autoCapitalize="sentences" />
+      <Input label="Notes" note="(optional)" value={f.notes ?? ''} onChangeText={notes => set({ notes })} placeholder="What to bring" maxLength={300} multiline autoCapitalize="sentences" />
+      <Select<number | null> label="Remind" options={reminders.map(r => [r.minutes, r.label] as const)} value={f.remind ?? null} onChange={remind => set({ remind })} />
+      {f.remind !== null && f.remind !== undefined && f.allDay ? <Hint>An all day event reminds you at 8am.</Hint> : null}
+      {kind !== 'none' && event ? <Hint>Changes apply to every repeat of this event.</Hint> : null}
+      <Actions save="Save event" onSave={save} onRemove={event ? del : undefined} />
     </Sheet>
   );
 }
 
-/** What an event is, for people who cannot change it. `null` keeps the sheet closed. */
-export function EventDetail({ occ, onClose }: { occ: Occurrence | null; onClose(): void }) {
-  const { people } = useApp();
+/** One thing on the calendar, read only: what, when, where and who, as the hub's detail sheet has it. */
+export function EntryDetail({ entry, onClose, onOpenChores }: { entry: Entry | null; onClose(): void; onOpenChores(): void }) {
+  const { people, today } = useApp();
   const t = useTheme();
-  if (!occ) return null;
-  const who = people.filter(p => occ.people.includes(p.id));
-  const rows = [
-    [`${longDay(occ.occurs)}`, spanText(occ)], [timeText(occ), ''], [occ.location, ''], [occ.notes, ''],
-    [occ.remind !== null ? remindText(occ.remind) : '', ''],
-  ].filter(([a]) => a);
+  if (!entry) return null;
+  const i = entryInfo(entry);
+  const who = people.filter(p => i.whose.includes(p.id));
+  const colour = who[0]?.color ?? i.colour;
+  const day = entry.kind === 'event' ? entry.occ.occurs : entry.kind === 'ha' ? entry.ha.date : entry.item.date;
+  const when = entry.kind === 'event' ? [timeText(entry.occ), spanText(entry.occ)].filter(Boolean).join(' · ')
+    : entry.kind === 'ha' ? timeText(entry.ha) : entry.chore.due_time ? `By ${entry.chore.due_time}` : 'All day';
+  const source = entry.kind === 'event' ? entry.occ : entry.kind === 'ha' ? entry.ha : null;
+  const facts: (readonly [keyof typeof MaterialCommunityIcons.glyphMap, string])[] = [['clock-outline', when]];
+  if (source?.location) facts.push(['map-marker-outline', source.location]);
+  if (who.length) facts.push(['account-multiple-outline', who.map(p => p.name).join(', ')]);
+  if (entry.kind === 'ha') facts.push(['calendar-sync-outline', entry.ha.name]);
+  if (entry.kind === 'chore') {
+    const s = entry.item.status;
+    facts.push(['check-circle-outline', `Chore${entry.chore.points ? ` · +${entry.chore.points} ★` : ''}${s !== 'open' ? ` · ${s === 'approved' ? 'done' : s}` : ''}`]);
+  }
+  if (source?.notes) facts.push(['text', source.notes]);
   return (
-    <Sheet visible onClose={onClose} title={`${occ.emoji} ${occ.title}`}>
-      <View style={{ gap: 6 }}>
-        <Text style={{ color: CATEGORY_COLOURS[occ.category], fontWeight: '800' }}>{CATEGORY_LABELS[occ.category]}</Text>
-        {rows.map(([a, b], i) => <Body key={i}>{a}{b ? ` · ${b}` : ''}</Body>)}
-        {who.length ? <View style={{ marginTop: 6 }}><Faces people={who} size={30} /></View> : <Body muted>Everyone</Body>}
+    <Sheet visible onClose={onClose}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ width: 56, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: `${colour}38` }}>
+          <Text style={{ fontSize: 34 }}>{i.emoji}</Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text accessibilityRole="header" style={{ color: t.text, fontSize: 20, fontWeight: '800' }}>{i.title}</Text>
+          <Text style={{ color: t.muted, fontSize: 13.5 }}>{dayLabel(day, today)}</Text>
+        </View>
       </View>
-      <Button kind="quiet" label="Close" onPress={onClose} />
-      <Text style={{ color: t.muted, fontSize: 12 }}>Only a grown-up can change the calendar.</Text>
+      <View style={{ gap: 10 }}>
+        {facts.map(([icon, text]) => (
+          <View key={icon} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+            <MaterialCommunityIcons name={icon} size={20} color={t.muted} />
+            <Text style={{ flex: 1, color: t.text, fontSize: 14.5 }}>{text}</Text>
+          </View>
+        ))}
+      </View>
+      {entry.kind === 'chore' ? <Primary label="Open chores" onPress={() => { onClose(); onOpenChores(); }} /> : null}
+      {entry.kind === 'ha' ? <Hint>This comes from a Home Assistant calendar, so it is changed there.</Hint> : null}
     </Sheet>
   );
 }

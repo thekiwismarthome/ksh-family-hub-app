@@ -16,6 +16,8 @@ const TABS: { name: string; label: string; icon: IconName }[] = [
   { name: 'chores', label: 'Chores', icon: 'check-circle-outline' },
   { name: 'more', label: 'More', icon: 'dots-grid' },
 ];
+/** Pages reached from More: the menu stays, with More lit, as in the hub. */
+const UNDER_MORE = ['calendar', 'finance'];
 
 /** The menu: neutral icons that light up in the theme's accent only for the page you are on. */
 function Bar({ state, navigateToTab }: BottomTabBarProps) {
@@ -29,10 +31,11 @@ function Bar({ state, navigateToTab }: BottomTabBarProps) {
       {state.routes.map((route, i) => {
         const tab = TABS.find(x => x.name === route.name);
         if (!tab) return null;
-        const on = state.index === i;
+        const open = state.routes[state.index].name;
+        const on = state.index === i || (tab.name === 'more' && UNDER_MORE.includes(open));
         return (
           <Pressable key={route.key} accessibilityRole="tab" accessibilityLabel={tab.label} accessibilityState={{ selected: on }}
-            onPress={() => { if (!on) navigateToTab(route.key); }}
+            onPress={() => { if (state.index !== i) navigateToTab(route.key); }}
             style={[styles.item, short && styles.itemShort]}>
             <View style={[styles.tile, short && styles.tileShort, { backgroundColor: on ? t.accent : t.surface2 }]}>
               <MaterialCommunityIcons name={tab.icon} size={24} color={on ? t.accentInk : t.muted} />
@@ -50,7 +53,7 @@ export default function TabLayout() {
   const wide = useWide(); // on a tablet the side menu takes the bottom menu's place
   return (
     <Tabs tabBar={props => (wide ? null : <Bar {...props} />)} screenOptions={{ headerShown: false }}>
-      {TABS.map(t => <Tabs.Screen key={t.name} name={t.name} />)}
+      {[...TABS.map(t => t.name), ...UNDER_MORE].map(name => <Tabs.Screen key={name} name={name} />)}
     </Tabs>
   );
 }

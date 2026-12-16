@@ -154,8 +154,8 @@ export function remindText(minutes: number | null): string {
 }
 
 export const REMIND_CHOICES: { minutes: number | null; label: string }[] = [
-  { minutes: null, label: 'None' }, { minutes: 0, label: 'At the time' }, { minutes: 15, label: '15 min' }, { minutes: 60, label: '1 hour' },
-  { minutes: 1440, label: '1 day' }, { minutes: 2880, label: '2 days' },
+  { minutes: null, label: 'No reminder' }, { minutes: 0, label: 'At the time' }, { minutes: 10, label: '10 minutes before' }, { minutes: 30, label: '30 minutes before' },
+  { minutes: 60, label: '1 hour before' }, { minutes: 1440, label: '1 day before' },
 ];
 
 /** Only what concerns one person: events for them or for everyone, and chores they can do. null keeps everything. */

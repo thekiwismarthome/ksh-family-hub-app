@@ -7,7 +7,7 @@ import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { HubTabs, type HubTab } from '@/components/hub-tabs';
 import { Text } from '@/components/text';
 import { Screen } from '@/components/ui';
-import type { CalEvent, Occurrence } from '@/core/calendar-logic';
+import type { CalEvent } from '@/core/calendar-logic';
 import { WEEKDAYS, WEEKDAYS_LONG, MONTHS, addMonths, dayEntries, forPerson, monthGrid, monthTitle, weekTitle, type Entry } from '@/core/calendar-view';
 import { dayLabel, weekDays } from '@/core/chores-view';
 import { addDays, firstOfMonth, monday, parts, weekday, type Day } from '@/core/dates';
@@ -17,12 +17,10 @@ import { useWide } from '@/theme/layout';
 import { CheckButton, H3, Mini, Muted, PersonChips, Primary } from '@/screens/chores/hub-bits';
 import { useActions } from '@/screens/chores/actions';
 import { useCalendarActions } from './actions';
-import { EventDetail, EventForm } from './forms';
-import { HaDetail } from './other';
+import { EntryDetail, EventForm } from './forms';
 import { useCalendarPrefs, type CalView } from './prefs';
 import { CalRow, entryInfo } from './rows';
 import { CalendarSettings } from './settings';
-import type { HaEvent } from '@/core/ha-calendar';
 
 type Tab = CalView | 'settings';
 const TABS: HubTab<CalView>[] = [
@@ -47,8 +45,7 @@ export function CalendarScreen() {
   const [sel, setSel] = useState<Day>(today);
   const [only, setOnly] = useState<string | null>(null);
   const [form, setForm] = useState<CalEvent | null | undefined>(undefined);
-  const [detail, setDetail] = useState<Occurrence | null>(null);
-  const [other, setOther] = useState<HaEvent | null>(null);
+  const [detail, setDetail] = useState<Entry | null>(null);
   const me = person ? { id: person.id, role: person.role } : null;
   const shownPeople = people.filter(p => p.role !== 'guest');
   const chips = width >= 760;            // room to name events inside the month's days
@@ -71,10 +68,8 @@ export function CalendarScreen() {
   const addOn = tab === 'month' ? sel : cursor;
 
   const open = (e: Entry) => {
-    if (e.kind === 'chore') { router.push('/chores'); return; }
-    if (e.kind === 'ha') { setOther(e.ha); return; }
-    const ev = calendarData.events.find(x => x.id === e.occ.event_id) ?? null;
-    if (isAdult && ev) setForm(ev); else setDetail(e.occ);
+    const ev = e.kind === 'event' ? calendarData.events.find(x => x.id === e.occ.event_id) : undefined;
+    if (isAdult && ev) setForm(ev); else setDetail(e);
   };
   const canDo = (e: Entry) => {
     if (e.kind !== 'chore' || !person) return false;
@@ -241,7 +236,7 @@ export function CalendarScreen() {
   );
 
   return (
-    <Screen title="Calendar" back={() => router.back()} max={1100}>
+    <Screen title="Calendar" max={1100}>
       <HubTabs<CalView> tabs={TABS} value={tab} onChange={setTab} settings />
       <ScrollView key={tab} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 28, gap: 4 }} keyboardShouldPersistTaps="handled">
         {tab === 'settings' ? <CalendarSettings prefs={prefs} change={changePrefs} /> : (
@@ -273,9 +268,8 @@ export function CalendarScreen() {
           </>
         )}
       </ScrollView>
-      <HaDetail event={other} onClose={() => setOther(null)} />
-      <EventForm event={form} day={addOn} onClose={() => setForm(undefined)} />
-      <EventDetail occ={detail} onClose={() => setDetail(null)} />
+      <EventForm event={form} day={addOn} onClose={() => setForm(undefined)} onSaved={d => { setSel(d); setCursor(d); }} />
+      <EntryDetail entry={detail} onClose={() => setDetail(null)} onOpenChores={() => router.push('/chores')} />
     </Screen>
   );
 }

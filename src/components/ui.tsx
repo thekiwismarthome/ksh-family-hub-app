@@ -19,7 +19,7 @@ export const sheetColumn = { width: '100%', maxWidth: 640, alignSelf: 'center' }
 /** The quick add and menu buttons at the right of a page's header. */
 export const HeaderExtras = createContext<ReactNode>(null);
 /** The pages the side menu leads to: on a tablet they need no back arrow. */
-const SECTIONS = ['(tabs)', 'calendar', 'finance', 'people', 'settings', 'homeassistant'];
+const SECTIONS = ['(tabs)', 'people', 'settings', 'homeassistant'];
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const t = useTheme();
@@ -165,7 +165,7 @@ const styles = StyleSheet.create({
  * A panel that slides up over the page. It closes with the × at its top, by pulling its top edge down, by tapping the
  * dimmed page above it, or with the phone's back button.
  */
-export function Sheet({ visible, onClose, children, title, full }: { visible: boolean; onClose(): void; children: ReactNode; title?: string; full?: boolean }) {
+export function Sheet({ visible, onClose, children, title, full, onBack }: { visible: boolean; onClose(): void; children: ReactNode; title?: string; full?: boolean; onBack?: () => void }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const [drag] = useState(() => new Animated.Value(0));
@@ -188,6 +188,12 @@ export function Sheet({ visible, onClose, children, title, full }: { visible: bo
           <View {...pull.panHandlers} style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 4 }}>
             <View accessible={false} style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: t.border, marginBottom: 6 }} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
+              {onBack ? (
+                <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} hitSlop={8}
+                  style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+                  <MaterialCommunityIcons name="arrow-left" size={20} color={t.muted} />
+                </Pressable>
+              ) : null}
               <View style={{ flex: 1 }}>{title ? <Title>{title}</Title> : null}</View>
               <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={8}
                 style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>

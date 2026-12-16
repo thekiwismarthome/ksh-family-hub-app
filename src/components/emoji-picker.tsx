@@ -3,7 +3,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { EMOJI, GROUPS } from '@/core/emoji-data';
 import { searchEmoji } from '@/core/emoji-search';
 import { useTheme } from '@/theme/theme';
-import { Label } from './ui';
+import { Group } from './hub-form';
 import { Text, TextInput } from '@/components/text';
 
 const QUICK_DEFAULT = ['✅', '🛏️', '🧹', '🍽️', '🗑️', '🐶', '📚', '🦷', '🧺', '🏊', '⚽', '🎹'];
@@ -30,7 +30,7 @@ export function EmojiPicker({ value, onChange, quick = QUICK_DEFAULT, label = 'E
 
   return (
     <View style={{ gap: 8 }}>
-      <Label>{label}</Label>
+      <Group label={label}>{null}</Group>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <View style={{ width: 56, height: 48, borderRadius: 14, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ fontSize: 26 }}>{value || '🙂'}</Text>

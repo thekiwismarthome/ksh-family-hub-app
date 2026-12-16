@@ -4,6 +4,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { DANGER } from '@/components/hub-form';
 import { HubTabs, type HubTab } from '@/components/hub-tabs';
 import { Text } from '@/components/text';
 import { Avatar, Button, Screen, Sheet } from '@/components/ui';
@@ -81,7 +82,7 @@ export function FinanceScreen() {
   );
 
   return (
-    <Screen title="Finance" back={() => router.back()} max={840}>
+    <Screen title="Finance" max={840}>
       <HubTabs<Tab> tabs={TABS} value={tab} onChange={v => setTab(v as Tab)} />
       <ScrollView key={tab} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 28, gap: 14 }} keyboardShouldPersistTaps="handled">
         {viewer?.role === 'guest' || !viewer ? (
@@ -169,7 +170,7 @@ export function FinanceScreen() {
             {open.by === 'system' ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', padding: 12, backgroundColor: t.surface2, borderRadius: 12 }}><Text style={{ color: t.text }}>Entered by</Text><Text style={{ color: t.text, fontWeight: '700' }}>Pocket money</Text></View>
               : people.find(p => p.id === open.by) ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', padding: 12, backgroundColor: t.surface2, borderRadius: 12 }}><Text style={{ color: t.text }}>Entered by</Text><Text style={{ color: t.text, fontWeight: '700' }}>{displayName(people.find(p => p.id === open.by)!)}</Text></View> : null}
             {open.void ? <Muted>This was undone, so it does not count.</Muted>
-              : isAdult ? <Button kind="quiet" label="Undo this entry" onPress={() => undo(open)} /> : null}
+              : isAdult ? <Button kind="danger" label="Undo this entry" onPress={() => undo(open)} style={{ borderColor: `${DANGER}80` }} /> : null}
           </View>
         ) : null}
       </Sheet>

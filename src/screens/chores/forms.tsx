@@ -1,78 +1,65 @@
 import { useEffect, useState } from 'react';
-import { Alert, View } from 'react-native';
-import { Body, Button, Chip, Field, Label, Sheet, Stepper, Toggle } from '@/components/ui';
+import { Alert, Pressable, View } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Sheet } from '@/components/ui';
 import { EmojiPicker } from '@/components/emoji-picker';
+import { Actions, Chips, DateField, Group, Hint, HubChip, Input, PeopleChips, RoundStepper, Seg, SwitchRow } from '@/components/hub-form';
 import * as L from '@/core/chores-logic';
 import type { ChoreTemplate, RoutineTemplate } from '@/core/hub-lists.generated';
-import { addDays } from '@/core/dates';
-import { displayName, type Person } from '@/core/people';
+import { weekday } from '@/core/dates';
+import { centsText, toCents } from '@/core/finance-logic';
+import { displayName } from '@/core/people';
 import { useApp } from '@/data/app-context';
 import { useTheme } from '@/theme/theme';
-import { dayLabel, formatTime } from '@/core/chores-view';
-import { money, useActions } from './actions';
+import { formatTime } from '@/core/chores-view';
+import { useActions } from './actions';
 import { Text } from '@/components/text';
+import { LinkButton } from './hub-bits';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const WORKDAYS = [0, 1, 2, 3, 4];
+const WEEKENDS = [5, 6];
+const same = (a: number[], b: number[]) => a.length === b.length && a.every(x => b.includes(x));
+const flip = (days: number[], d: number) => (days.includes(d) ? days.filter(x => x !== d) : [...days, d].sort());
 
-function PeoplePicker({ people, value, onChange, anyoneHint }: { people: Person[]; value: string[]; onChange(v: string[]): void; anyoneHint?: string }) {
-  const toggle = (id: string) => onChange(value.includes(id) ? value.filter(x => x !== id) : [...value, id]);
-  return (
-    <View style={{ gap: 8 }}>
-      <Label>Who is it for?</Label>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <Chip label="Anyone" on={!value.length} onPress={() => onChange([])} />
-        {people.map(p => <Chip key={p.id} label={displayName(p)} person={p} on={value.includes(p.id)} color={p.color} onPress={() => toggle(p.id)} />)}
-      </View>
-      {anyoneHint ? <Body muted style={{ fontSize: 12, lineHeight: 16 }}>{anyoneHint}</Body> : null}
-    </View>
-  );
-}
-
-function SaveBar({ onSave, onCancel, onDelete, busy }: { onSave(): void; onCancel(): void; onDelete?: () => void; busy?: boolean }) {
-  return (
-    <View style={{ gap: 10 }}>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Button kind="quiet" label="Cancel" onPress={onCancel} style={{ flex: 1 }} />
-        <Button label="Save" onPress={onSave} disabled={busy} style={{ flex: 1 }} />
-      </View>
-      {onDelete ? <Button kind="danger" label="Delete" onPress={onDelete} /> : null}
-    </View>
-  );
-}
-
-const confirm = (title: string, message: string, onYes: () => void) =>
-  Alert.alert(title, message, [{ text: 'Keep', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: onYes }]);
+const confirm = (title: string, message: string, onYes: () => void, yes = 'Delete') =>
+  Alert.alert(title, message, [{ text: 'Keep', style: 'cancel' }, { text: yes, style: 'destructive', onPress: onYes }]);
 
 // ---- chore ---------------------------------------------------------------------------------------------------------------
-/** `template` fills in a new chore picked from the ready-made list. */
-export function ChoreForm({ chore, onClose, template }: { chore: L.Chore | null | undefined; onClose(): void; template?: ChoreTemplate | null }) {
-  const t = useTheme();
+type Repeats = 'daily' | 'weekly' | 'custom' | 'once';
+
+/** `template` fills in a new chore picked from the ready-made list; `onBack` goes back to that list. */
+export function ChoreForm({ chore, onClose, template, onBack }: { chore: L.Chore | null | undefined; onClose(): void; template?: ChoreTemplate | null; onBack?: () => void }) {
   const { people, today } = useApp();
   const { act } = useActions();
-  const visible = chore !== undefined;
   const [f, setF] = useState<any>({});
-  const [repeat, setRepeat] = useState<'daily' | 'weekly' | 'once' | 'custom'>('daily');
-  const [error, setError] = useState<string | null>(null);
+  const [repeat, setRepeat] = useState<Repeats>('daily');
   const set = (patch: Record<string, unknown>) => setF((x: any) => ({ ...x, ...patch }));
 
   useEffect(() => {
     if (chore === undefined) return;
-    setError(null);
     const rec: any = chore?.recurrence ?? template?.recurrence ?? { type: 'daily' };
     setRepeat(rec.type);
     setF({
       name: chore?.name ?? template?.name ?? '', emoji: chore?.emoji ?? template?.emoji ?? '✅', points: chore?.points ?? template?.points ?? 1, assignees: chore?.assignees ?? [],
-      days: rec.type === 'weekly' ? rec.days : [], onceDate: rec.type === 'once' ? rec.date : today,
-      any: !!rec.any, every: rec.type === 'custom' ? rec.every : 2, unit: rec.type === 'custom' ? rec.unit : 'week',
+      start: chore ? (rec.type === 'once' ? rec.date : chore.start ?? rec.start ?? today) : today,
+      days: rec.days ?? [], any: !!rec.any, every: rec.type === 'custom' ? rec.every : 2, unit: rec.type === 'custom' ? rec.unit : 'day',
       due: chore?.due_time ?? '', remind: chore?.remind ?? true, approval: chore?.requires_approval ?? true, active: chore?.active ?? true,
     });
   }, [chore, today, template]);
-  if (!visible) return null;
+  if (chore === undefined) return null;
+
+  const days: number[] = f.days ?? [];
+  const byWeek = repeat === 'weekly' || (repeat === 'custom' && f.unit === 'week');
+  const canBeOnce = byWeek && days.length > 1;
+  const start: string = f.start || today;
 
   const save = async () => {
-    const recurrence = repeat === 'daily' ? { type: 'daily' } : repeat === 'weekly' ? { type: 'weekly', days: f.days, any: f.any } : repeat === 'once' ? { type: 'once', date: f.onceDate }
-      : { type: 'custom', every: f.every, unit: f.unit, start: today, days: f.unit === 'week' ? (f.days.length ? f.days : undefined) : undefined, any: f.unit === 'week' && f.any };
-    const raw = { name: f.name, emoji: f.emoji, points: f.points, assignees: f.assignees, recurrence, due_time: f.due || null, remind: f.remind, requires_approval: f.approval, active: f.active };
+    const picked = days.length ? days : [weekday(today)];
+    const any = canBeOnce && f.any;
+    const recurrence = repeat === 'daily' ? { type: 'daily' } : repeat === 'weekly' ? { type: 'weekly', days: picked, any } : repeat === 'once' ? { type: 'once', date: start }
+      : { type: 'custom', every: Math.max(1, f.every || 1), unit: f.unit, start, days: f.unit === 'week' ? picked : undefined, any };
+    const raw = { name: f.name, emoji: f.emoji, points: f.points, assignees: f.assignees, recurrence, start, due_time: f.due || null, remind: f.remind, requires_approval: f.approval, active: f.active };
     const res = await act(d => {
       if (chore) { const old = d.chores.find(c => c.id === chore.id); if (!old) throw new L.ChoreError('That chore no longer exists', 'not_found'); Object.assign(old, L.cleanChore(raw, today, old)); }
       else d.chores.push(L.cleanChore(raw, today));
@@ -85,47 +72,48 @@ export function ChoreForm({ chore, onClose, template }: { chore: L.Chore | null 
   });
 
   return (
-    <Sheet visible onClose={onClose} title={chore ? 'Edit chore' : 'New chore'} full>
-      <Field label="Name" value={f.name ?? ''} onChangeText={name => set({ name })} placeholder="e.g. Make your bed" maxLength={80} autoCapitalize="sentences" />
+    <Sheet visible onClose={onClose} onBack={chore ? undefined : onBack} title={chore ? 'Edit chore' : 'New chore'} full>
+      <Input label="Name" value={f.name ?? ''} onChangeText={name => set({ name })} placeholder="e.g. Feed the dog" maxLength={80} autoCapitalize="sentences" />
       <EmojiPicker value={f.emoji ?? ''} onChange={emoji => set({ emoji })} />
-      <Stepper label="Points" value={f.points ?? 1} onChange={points => set({ points })} max={1000} />
-      <PeoplePicker people={people} value={f.assignees ?? []} onChange={assignees => set({ assignees })} />
-      <View style={{ gap: 8 }}>
-        <Label>Repeats</Label>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {([['daily', 'Every day'], ['weekly', 'Some days'], ['once', 'Once'], ['custom', 'Every few…']] as const).map(([id, label]) => <Chip key={id} label={label} on={repeat === id} onPress={() => setRepeat(id)} />)}
-        </View>
-        {(repeat === 'weekly' || (repeat === 'custom' && f.unit === 'week')) ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            {DAYS.map((d, i) => <Chip key={d} label={d} on={(f.days ?? []).includes(i)} onPress={() => set({ days: (f.days ?? []).includes(i) ? f.days.filter((x: number) => x !== i) : [...(f.days ?? []), i].sort() })} />)}
-            <Chip label="Weekend job" on={!!f.any && String(f.days) === '5,6'} onPress={() => set({ days: [5, 6], any: true })} />
-          </View>
+      <RoundStepper label="Points" value={f.points ?? 1} onChange={points => set({ points })} max={1000} />
+      <Group label="Who does it">
+        <PeopleChips people={people} value={f.assignees ?? []} onChange={assignees => set({ assignees })} all="Anyone" />
+        <Hint>{(f.assignees ?? []).length ? 'Only these people can do it.' : 'Anyone in the family can do it.'}</Hint>
+      </Group>
+      <DateField label={repeat === 'once' ? 'Date' : 'Starts on'} value={start} onChange={v => set({ start: v })} />
+      <Hint>{repeat === 'once' ? 'It only happens on this day.' : start > today ? 'It does not show up, or count as late, before this day.' : 'The first day it is due.'}</Hint>
+      <Group label="Repeats">
+        <Seg<Repeats> options={[['daily', 'Daily'], ['weekly', 'Weekly'], ['custom', 'Custom'], ['once', 'Once']]} value={repeat} onChange={setRepeat} />
+        {byWeek ? (
+          <Chips>
+            {DAYS.map((d, i) => <HubChip key={d} label={d} on={days.includes(i)} onPress={() => set({ days: flip(days, i) })} />)}
+            <HubChip label="Weekend job" on={!!f.any && same(days, WEEKENDS)} onPress={() => set({ days: [...WEEKENDS], any: true })} />
+          </Chips>
         ) : null}
-        {(repeat === 'weekly' || (repeat === 'custom' && f.unit === 'week')) && (f.days ?? []).length > 1 ? (
-          <Toggle label="Once is enough, on any of these days" value={!!f.any} onChange={any => set({ any })} />
-        ) : null}
-        {repeat === 'once' ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Button kind="quiet" label="‹" onPress={() => set({ onceDate: addDays(f.onceDate, -1) })} />
-            <Text style={{ flex: 1, textAlign: 'center', color: t.text, fontWeight: '800', fontSize: 16 }}>{dayLabel(f.onceDate, today)}</Text>
-            <Button kind="quiet" label="›" onPress={() => set({ onceDate: addDays(f.onceDate, 1) })} />
-          </View>
+        {canBeOnce ? (
+          <>
+            <SwitchRow label="Once is enough, on any of these days" value={!!f.any} onChange={any => set({ any })} />
+            <Hint>{f.any ? 'One job a week: doing it on any of these days finishes it. It is only late after the last of them.' : 'A separate job on each of these days.'}</Hint>
+          </>
         ) : null}
         {repeat === 'custom' ? (
-          <View style={{ gap: 10 }}>
-            <Stepper label="Every" value={f.every ?? 2} onChange={every => set({ every })} min={1} max={365} />
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {(['day', 'week', 'month'] as const).map(u => <Chip key={u} label={`${u}s`} on={f.unit === u} onPress={() => set({ unit: u })} />)}
-            </View>
-          </View>
+          <>
+            <RoundStepper label="Every" value={f.every ?? 2} onChange={every => set({ every })} min={1} max={365} />
+            <Seg<'day' | 'week' | 'month'> options={[['day', 'days'], ['week', 'weeks'], ['month', 'months']]} value={f.unit} onChange={unit => set({ unit })} />
+            <Hint>Counting from {start === today ? 'today' : start}.</Hint>
+          </>
         ) : null}
-      </View>
-      <Field label="Due at (optional, 24 hour, e.g. 17:30)" value={f.due ?? ''} onChangeText={due => set({ due: formatTime(due) })} placeholder="17:30" keyboardType="number-pad" />
-      <Toggle label="Remind at that time" value={!!f.remind && !!f.due} onChange={remind => set({ remind })} hint="Needs a due time" />
-      <Toggle label="A grown-up checks it" value={!!f.approval} onChange={approval => set({ approval })} hint="Points are given once it is checked" />
-      {chore ? <Toggle label="Switched on" value={f.active !== false} onChange={active => set({ active })} /> : null}
-      {error ? <Text style={{ color: '#e5484d', fontWeight: '700' }}>{error}</Text> : null}
-      <SaveBar onSave={save} onCancel={onClose} onDelete={chore ? remove : undefined} />
+      </Group>
+      <Group label="Due time" note="(optional)">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ width: 130 }}><Input a11y="Due time, 24 hour" value={f.due ?? ''} onChangeText={due => set({ due: formatTime(due) })} placeholder="17:30" keyboardType="number-pad" /></View>
+          {f.due ? <LinkButton icon="close" label="Clear" onPress={() => set({ due: '' })} /> : null}
+        </View>
+      </Group>
+      {f.due ? <SwitchRow label="Remind at this time" value={!!f.remind} onChange={remind => set({ remind })} /> : null}
+      <SwitchRow label="An adult approves it before points are paid" value={!!f.approval} onChange={approval => set({ approval })} />
+      {chore ? <SwitchRow label="Switched on" value={f.active !== false} onChange={active => set({ active })} /> : null}
+      <Actions save="Save chore" onSave={save} onRemove={chore ? remove : undefined} />
     </Sheet>
   );
 }
@@ -133,25 +121,30 @@ export function ChoreForm({ chore, onClose, template }: { chore: L.Chore | null 
 // ---- routine -------------------------------------------------------------------------------------------------------------
 type StepDraft = { id?: string; text: string; emoji: string; days: number[] };
 
-export function RoutineForm({ routine, onClose, template }: { routine: L.Routine | null | undefined; onClose(): void; template?: RoutineTemplate | null }) {
+const daysLabel = (days: number[]) => (!days.length ? 'Every day' : same(days, WORKDAYS) ? 'Weekdays' : same(days, WEEKENDS) ? 'Weekends' : days.map(d => DAYS[d]).join(', '));
+
+export function RoutineForm({ routine, onClose, template, onBack }: { routine: L.Routine | null | undefined; onClose(): void; template?: RoutineTemplate | null; onBack?: () => void }) {
+  const t = useTheme();
   const { people } = useApp();
   const { act } = useActions();
   const [f, setF] = useState<any>({});
   const [steps, setSteps] = useState<StepDraft[]>([]);
-  const [open, setOpen] = useState<number | null>(null);
+  const [emojiFor, setEmojiFor] = useState<number | null>(null);
+  const [daysFor, setDaysFor] = useState<number | null>(null);
   const set = (patch: Record<string, unknown>) => setF((x: any) => ({ ...x, ...patch }));
 
   useEffect(() => {
     if (routine === undefined) return;
     const from = routine ?? template;
-    setF({ name: from?.name ?? '', emoji: from?.emoji ?? '☀️', kind: from?.kind ?? 'morning', points: from?.points ?? 3, assignees: routine?.assignees ?? [], active: routine?.active ?? true });
+    setF({ name: from?.name ?? '', emoji: from?.emoji ?? '☀️', kind: from?.kind ?? 'custom', points: from?.points ?? 3, assignees: routine?.assignees ?? [], active: routine?.active ?? true });
     setSteps(routine ? routine.steps.map(s => ({ ...s })) : template ? template.steps.map(s => ({ text: s.text, emoji: s.emoji, days: s.days ?? [] })) : [{ text: '', emoji: '', days: [] }]);
-    setOpen(null);
+    setEmojiFor(null); setDaysFor(null);
   }, [routine, template]);
   if (routine === undefined) return null;
 
   const upd = (i: number, patch: Partial<StepDraft>) => setSteps(s => s.map((x, j) => (j === i ? { ...x, ...patch } : x)));
-  const move = (i: number, d: number) => setSteps(s => { const n = [...s]; const j = i + d; if (j < 0 || j >= n.length) return s; [n[i], n[j]] = [n[j], n[i]]; return n; });
+  const move = (i: number, d: number) => { setEmojiFor(null); setDaysFor(null); setSteps(s => { const n = [...s]; const j = i + d; if (j < 0 || j >= n.length) return s; [n[i], n[j]] = [n[j], n[i]]; return n; }); };
+  const drop = (i: number) => { setEmojiFor(null); setDaysFor(null); setSteps(x => x.filter((_, j) => j !== i)); };
   const save = async () => {
     const raw = { name: f.name, emoji: f.emoji, kind: f.kind, points: f.points, assignees: f.assignees, active: f.active, steps };
     const res = await act(d => {
@@ -164,54 +157,71 @@ export function RoutineForm({ routine, onClose, template }: { routine: L.Routine
   const remove = () => confirm('Delete this routine?', 'Points already earned stay.', async () => {
     if (routine && await act(d => { d.routines = d.routines.filter(r => r.id !== routine.id); return true; })) onClose();
   });
+  const stepButton = (icon: 'arrow-up' | 'arrow-down' | 'close', label: string, onPress: () => void) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+      style={({ pressed }) => ({ width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+      <MaterialCommunityIcons name={icon} size={17} color={t.text} />
+    </Pressable>
+  );
 
   return (
-    <Sheet visible onClose={onClose} title={routine ? 'Edit routine' : 'New routine'} full>
-      <Field label="Name" value={f.name ?? ''} onChangeText={name => set({ name })} placeholder="e.g. Morning routine" maxLength={60} />
+    <Sheet visible onClose={onClose} onBack={routine ? undefined : onBack} title={routine ? 'Edit routine' : 'New routine'} full>
+      <Input label="Name" value={f.name ?? ''} onChangeText={name => set({ name })} maxLength={60} autoCapitalize="sentences" />
       <EmojiPicker value={f.emoji ?? ''} onChange={emoji => set({ emoji })} quick={['☀️', '🌙', '🎒', '🧼', '🪥', '🛏️', '🥣', '📚']} />
-      <View style={{ gap: 8 }}>
-        <Label>When</Label>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          {(['morning', 'evening', 'custom'] as const).map(k => <Chip key={k} label={k === 'custom' ? 'Any time' : k === 'morning' ? 'Morning' : 'Evening'} on={f.kind === k} onPress={() => set({ kind: k })} />)}
-        </View>
-      </View>
-      <Stepper label="Points for finishing every step" value={f.points ?? 3} onChange={points => set({ points })} max={1000} />
-      <PeoplePicker people={people} value={f.assignees ?? []} onChange={assignees => set({ assignees })} />
-      <View style={{ gap: 10 }}>
-        <Label>Steps (in order)</Label>
+      <Group label="Kind">
+        <Seg<'morning' | 'evening' | 'custom'> options={[['morning', 'Morning'], ['evening', 'Evening'], ['custom', 'Other']]} value={f.kind} onChange={kind => set({ kind })} />
+      </Group>
+      <RoundStepper label="Points when finished" value={f.points ?? 3} onChange={points => set({ points })} max={1000} />
+      <Group label="Who does it">
+        <PeopleChips people={people} value={f.assignees ?? []} onChange={assignees => set({ assignees })} all="Anyone" />
+      </Group>
+      <Group label="Steps">
+        <Hint>Each step can be for certain days, like packing the school bag on school days only.</Hint>
         {steps.map((s, i) => (
-          <View key={i} style={{ gap: 8 }}>
-            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-              <View style={{ flex: 1 }}><Field label={`Step ${i + 1}`} value={s.text} onChangeText={text => upd(i, { text })} placeholder="e.g. Brush teeth" maxLength={60} /></View>
-              <Button kind="quiet" label="↑" onPress={() => move(i, -1)} /><Button kind="quiet" label="↓" onPress={() => move(i, 1)} />
-              <Button kind="quiet" label="✕" onPress={() => setSteps(x => x.filter((_, j) => j !== i))} />
+          <View key={i} style={{ borderWidth: 1, borderColor: t.border, backgroundColor: t.surface2, borderRadius: 16, padding: 8, gap: 6 }}>
+            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Emoji for step ${i + 1}`} onPress={() => setEmojiFor(emojiFor === i ? null : i)}
+                style={{ width: 44, height: 44, borderRadius: 12, borderWidth: 1, borderColor: emojiFor === i ? t.accent : t.border, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontSize: 22 }}>{s.emoji || '🙂'}</Text>
+              </Pressable>
+              <View style={{ flex: 1 }}><Input a11y={`Step ${i + 1}`} value={s.text} onChangeText={text => upd(i, { text })} placeholder={`Step ${i + 1}`} maxLength={60} autoCapitalize="sentences" /></View>
+              {stepButton('arrow-up', 'Move up', () => move(i, -1))}
+              {stepButton('arrow-down', 'Move down', () => move(i, 1))}
+              {stepButton('close', 'Remove step', () => drop(i))}
             </View>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Chip label={`${s.emoji || '🙂'} Emoji`} on={open === i} onPress={() => setOpen(open === i ? null : i)} />
-              <Chip label={s.days.length ? s.days.map(d => DAYS[d]).join(' ') : 'Every day'} on={false} onPress={() => upd(i, { days: s.days.length ? [] : [0, 1, 2, 3, 4] })} />
-            </View>
-            {open === i ? <EmojiPicker label="Step emoji" value={s.emoji} onChange={emoji => { upd(i, { emoji }); setOpen(null); }} quick={['👕', '🥣', '🪥', '🎒', '🧼', '📚', '🛏️', '👟']} /> : null}
-            {s.days.length ? (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                {DAYS.map((d, k) => <Chip key={d} label={d} on={s.days.includes(k)} onPress={() => upd(i, { days: s.days.includes(k) ? s.days.filter(x => x !== k) : [...s.days, k].sort() })} />)}
-              </View>
+            {emojiFor === i ? <EmojiPicker label="Step emoji" value={s.emoji} onChange={emoji => { upd(i, { emoji }); setEmojiFor(null); }} quick={['👕', '🥣', '🪥', '🎒', '🧼', '📚', '🛏️', '👟']} /> : null}
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: daysFor === i }} onPress={() => setDaysFor(daysFor === i ? null : i)}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 4, alignSelf: 'flex-start' }}>
+              <MaterialCommunityIcons name="calendar-week" size={16} color={s.days.length ? t.accent : t.muted} />
+              <Text style={{ color: s.days.length ? t.accent : t.muted, fontWeight: '700', fontSize: 12.5 }}>{daysLabel(s.days)}</Text>
+              <MaterialCommunityIcons name={daysFor === i ? 'chevron-up' : 'chevron-down'} size={16} color={s.days.length ? t.accent : t.muted} />
+            </Pressable>
+            {daysFor === i ? (
+              <>
+                <Chips>
+                  <HubChip label="Every day" on={!s.days.length} onPress={() => upd(i, { days: [] })} />
+                  <HubChip label="Weekdays" on={same(s.days, WORKDAYS)} onPress={() => upd(i, { days: [...WORKDAYS] })} />
+                  <HubChip label="Weekends" on={same(s.days, WEEKENDS)} onPress={() => upd(i, { days: [...WEEKENDS] })} />
+                </Chips>
+                <Chips>{DAYS.map((d, k) => <HubChip key={d} label={d} on={s.days.includes(k)} onPress={() => upd(i, { days: flip(s.days, k) })} />)}</Chips>
+              </>
             ) : null}
           </View>
         ))}
-        <Button kind="quiet" label="Add a step" onPress={() => setSteps(s => [...s, { text: '', emoji: '', days: [] }])} />
-      </View>
-      {routine ? <Toggle label="Switched on" value={f.active !== false} onChange={active => set({ active })} /> : null}
-      <SaveBar onSave={save} onCancel={onClose} onDelete={routine ? remove : undefined} />
+        <LinkButton icon="plus" label="Add a step" onPress={() => setSteps(s => [...s, { text: '', emoji: '', days: [] }])} />
+      </Group>
+      {routine ? <SwitchRow label="Switched on" value={f.active !== false} onChange={active => set({ active })} /> : null}
+      <Actions save="Save routine" onSave={save} onRemove={routine ? remove : undefined} />
     </Sheet>
   );
 }
 
 // ---- reward --------------------------------------------------------------------------------------------------------------
-export function RewardForm({ reward, onClose }: { reward: L.Reward | null | undefined; onClose(): void }) {
+export function RewardForm({ reward, onClose, onBack }: { reward: L.Reward | null | undefined; onClose(): void; onBack?: () => void }) {
   const { act } = useActions();
   const [f, setF] = useState<any>({});
   const set = (patch: Record<string, unknown>) => setF((x: any) => ({ ...x, ...patch }));
-  useEffect(() => { if (reward !== undefined) setF({ name: reward?.name ?? '', emoji: reward?.emoji ?? '🎁', cost: reward?.cost ?? 10, active: reward?.active ?? true }); }, [reward]);
+  useEffect(() => { if (reward !== undefined) setF({ name: reward?.name ?? '', emoji: reward?.emoji ?? '🎁', cost: reward?.cost ?? 20, active: reward?.active ?? true }); }, [reward]);
   if (reward === undefined) return null;
   const save = async () => {
     const res = await act(d => {
@@ -221,16 +231,16 @@ export function RewardForm({ reward, onClose }: { reward: L.Reward | null | unde
     });
     if (res) onClose();
   };
-  const remove = () => confirm('Delete this reward?', 'Points already spent stay spent.', async () => {
+  const remove = () => confirm('Remove this reward?', 'Points already spent stay spent.', async () => {
     if (reward && await act(d => { d.rewards = d.rewards.filter(r => r.id !== reward.id); return true; })) onClose();
-  });
+  }, 'Remove');
   return (
-    <Sheet visible onClose={onClose} title={reward ? 'Edit reward' : 'New reward'} full>
-      <Field label="Name" value={f.name ?? ''} onChangeText={name => set({ name })} placeholder="e.g. Ice cream" maxLength={60} />
+    <Sheet visible onClose={onClose} onBack={reward ? undefined : onBack} title={reward ? 'Edit reward' : 'New reward'} full>
+      <Input label="Name" value={f.name ?? ''} onChangeText={name => set({ name })} placeholder="e.g. Ice cream treat" maxLength={60} autoCapitalize="sentences" />
       <EmojiPicker value={f.emoji ?? ''} onChange={emoji => set({ emoji })} quick={['🍦', '📺', '🎮', '🍕', '🎬', '🧸', '🍿', '🎁']} />
-      <Stepper label="Costs (points)" value={f.cost ?? 10} onChange={cost => set({ cost })} min={1} max={100000} step={5} />
-      {reward ? <Toggle label="Available" value={f.active !== false} onChange={active => set({ active })} /> : null}
-      <SaveBar onSave={save} onCancel={onClose} onDelete={reward ? remove : undefined} />
+      <RoundStepper label="Costs" value={f.cost ?? 20} onChange={cost => set({ cost })} min={1} max={100000} step={5} suffix="★ points" />
+      <SwitchRow label="Available to ask for" value={f.active !== false} onChange={active => set({ active })} />
+      <Actions save="Save reward" onSave={save} remove="Remove" onRemove={reward ? remove : undefined} />
     </Sheet>
   );
 }
@@ -239,23 +249,22 @@ export function RewardForm({ reward, onClose }: { reward: L.Reward | null | unde
 export function AdjustForm({ personId, onClose }: { personId: string | null; onClose(): void }) {
   const { people } = useApp();
   const { act } = useActions();
-  const [points, setPoints] = useState(5);
+  const [points, setPoints] = useState('');
   const [reason, setReason] = useState('');
   const person = people.find(p => p.id === personId);
-  useEffect(() => { setPoints(5); setReason(''); }, [personId]);
+  useEffect(() => { setPoints(''); setReason(''); }, [personId]);
   if (!person) return null;
-  const apply = async (sign: 1 | -1) => {
-    if (await act((d, _a, now) => { L.adjustPoints(d, person.id, sign * points, reason, now); return true; })) onClose();
+  const save = async () => {
+    const n = Number(points.trim());
+    if (!points.trim() || !Number.isInteger(n) || !n) { Alert.alert('Enter how many points, like 5 or -10'); return; }
+    if (await act((d, _a, now) => { L.adjustPoints(d, person.id, n, reason, now); return true; })) onClose();
   };
   return (
     <Sheet visible onClose={onClose} title={`Points for ${displayName(person)}`}>
-      <Stepper label="How many" value={points} onChange={setPoints} min={1} max={1000} step={5} />
-      <Field label="Why (optional)" value={reason} onChangeText={setReason} placeholder="e.g. Helped with the garden" maxLength={60} />
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Button label={`Give ${points}`} onPress={() => apply(1)} style={{ flex: 1 }} />
-        <Button kind="quiet" label={`Take away ${points}`} onPress={() => apply(-1)} style={{ flex: 1 }} />
-      </View>
-      <Button kind="quiet" label="Cancel" onPress={onClose} />
+      <Hint>Add points as a reward bonus, or take some away when they are spent. Use a minus sign to take points away.</Hint>
+      <Input label="Points" value={points} onChangeText={setPoints} placeholder="e.g. 5 or -10" keyboardType="numeric" maxLength={6} />
+      <Input label="Reason" value={reason} onChangeText={setReason} placeholder="e.g. Ice cream" maxLength={60} autoCapitalize="sentences" />
+      <Actions save="Save" onSave={save} />
     </Sheet>
   );
 }
@@ -270,21 +279,24 @@ export function PocketForm({ personId, onClose }: { personId: string | null; onC
   useEffect(() => {
     if (!personId) return;
     const c = choresData.pocket[personId];
-    setF({ enabled: c?.enabled ?? false, period: c?.period ?? 'week', points: c?.points ?? 20, amount: c?.amount ?? 500, account: c?.account ?? 'bank' });
+    setF({ enabled: c?.enabled ?? false, period: c?.period ?? 'week', points: c?.points ?? 20, amount: centsText(c?.amount ?? 500), account: c?.account ?? 'bank' });
   }, [personId, choresData]);
   if (!person) return null;
-  const save = async () => { if (await act(d => { d.pocket[person.id] = L.cleanPocket(f, d.pocket[person.id], today); return true; })) onClose(); };
+  const period: 'week' | 'month' = f.period ?? 'week';
+  const save = async () => {
+    const amount = toCents(f.amount ?? '');
+    if (amount === null) { Alert.alert('Enter the amount like 5 or 5.50'); return; }
+    if (await act(d => { d.pocket[person.id] = L.cleanPocket({ ...f, amount }, d.pocket[person.id], today); return true; })) onClose();
+  };
   return (
-    <Sheet visible onClose={onClose} title={`Pocket money for ${displayName(person)}`}>
-      <Body muted>Earn enough points in a week or month and the amount is theirs. It starts from the next full {f.period}, so nothing is paid backwards.</Body>
-      <Toggle label="Pocket money is on" value={!!f.enabled} onChange={enabled => set({ enabled })} />
-      <View style={{ gap: 8 }}><Label>Paid</Label>
-        <View style={{ flexDirection: 'row', gap: 8 }}>{(['week', 'month'] as const).map(p => <Chip key={p} label={p === 'week' ? 'Every week' : 'Every month'} on={f.period === p} onPress={() => set({ period: p })} />)}</View></View>
-      <Stepper label={`Points to earn each ${f.period ?? 'week'}`} value={f.points ?? 20} onChange={points => set({ points })} min={1} max={100000} step={5} />
-      <Stepper label={`Amount (${money(f.amount ?? 0)})`} value={f.amount ?? 0} onChange={amount => set({ amount })} min={0} max={10_000_000} step={50} />
-      <View style={{ gap: 8 }}><Label>Paid into</Label>
-        <View style={{ flexDirection: 'row', gap: 8 }}>{(['cash', 'bank'] as const).map(a => <Chip key={a} label={a === 'cash' ? 'Cash' : 'Bank'} on={f.account === a} onPress={() => set({ account: a })} />)}</View></View>
-      <SaveBar onSave={save} onCancel={onClose} />
+    <Sheet visible onClose={onClose} title={`Pocket money for ${displayName(person)}`} full>
+      <SwitchRow label="Pay pocket money" value={!!f.enabled} onChange={enabled => set({ enabled })} />
+      <Group label="Paid every"><Seg<'week' | 'month'> options={[['week', 'Week'], ['month', 'Month']]} value={period} onChange={v => set({ period: v })} /></Group>
+      <RoundStepper label={`Points they need to earn each ${period}`} value={f.points ?? 20} onChange={points => set({ points })} min={1} step={5} suffix="★" />
+      <Input label="Pocket money amount" value={f.amount ?? ''} onChangeText={amount => set({ amount })} keyboardType="decimal-pad" placeholder="5.00" />
+      <Group label="Pay it into"><Seg<'cash' | 'bank'> options={[['cash', '💵 Cash'], ['bank', '🏦 Bank']]} value={f.account} onChange={account => set({ account })} /></Group>
+      <Hint>It starts with the next full {period}, so nothing is paid for the days already gone. Chores and routines count; bonuses do not.</Hint>
+      <Actions save="Save" onSave={save} />
     </Sheet>
   );
 }

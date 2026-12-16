@@ -12,7 +12,7 @@ import { useApp } from '@/data/app-context';
 import { useTheme } from '@/theme/theme';
 import { AdjustForm, PocketForm, RewardForm } from './forms';
 import { money, useActions } from './actions';
-import { StandardRewards } from './templates';
+import { AddReward } from './templates';
 import { Bar, Empty, GOLD, H3, H4, LinkButton, ListCard, Mini, Muted, Pill, Primary, RED, Row } from './hub-bits';
 
 const ROLE = { adult: 'Adult', child: 'Child', guest: 'Guest' } as const;
@@ -126,9 +126,8 @@ export function PointsTab() {
         <Empty emoji="🎁" text={isAdult ? 'Nothing to spend points on yet.' : 'No rewards yet. Ask a grown-up to add some!'} action={isAdult ? <Primary label="Add the standard rewards" onPress={() => setStandard(true)} /> : undefined} />
       )}
       {isAdult ? (
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <LinkButton icon="gift-outline" label="Standard rewards" onPress={() => setStandard(true)} />
-          <LinkButton icon="plus" label="Add a reward" onPress={() => setReward(null)} />
+        <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
+          <LinkButton icon="plus" label="Add a reward" onPress={() => setStandard(true)} />
         </View>
       ) : null}
 
@@ -191,7 +190,7 @@ export function PointsTab() {
       <RewardForm reward={reward} onClose={() => setReward(undefined)} />
       <AdjustForm personId={adjust} onClose={() => setAdjust(null)} />
       <PocketForm personId={pocket} onClose={() => setPocket(null)} />
-      <StandardRewards visible={standard} onClose={() => setStandard(false)} />
+      <AddReward visible={standard} onClose={() => setStandard(false)} />
     </View>
   );
 }

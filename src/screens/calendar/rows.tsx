@@ -5,13 +5,14 @@ import { Pressable, View } from 'react-native';
 import { Text } from '@/components/text';
 import { Avatar } from '@/components/ui';
 import { CATEGORY_COLOURS, spanText, timeText, type Entry } from '@/core/calendar-view';
-import { HA_COLOUR } from '@/core/ha-calendar';
+import { HA_COLOUR, type HaEvent } from '@/core/ha-calendar';
 import type { Person } from '@/core/people';
 import { useTheme } from '@/theme/theme';
 import { GREEN } from '@/screens/chores/hub-bits';
-import { haKey } from './other';
 
 export const CHORE_COLOUR = '#3db6cc';
+
+const haKey = (h: HaEvent): string => `h${h.calendar}|${h.date}|${h.start_time ?? ''}|${h.title}`;
 
 export type EntryInfo = { key: string; emoji: string; title: string; sub: string; colour: string; whose: string[]; done: boolean; time: string };
 

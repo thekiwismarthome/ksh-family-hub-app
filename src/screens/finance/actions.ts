@@ -20,7 +20,7 @@ export function useFinanceActions() {
   return {
     act, isAdult, data: financeData,
     moneyIn: (personId: string, account: F.Account, cents: number, note: string) => act((d, now, by) => F.deposit(d, personId, account, cents, note, now, by)),
-    spend: (personId: string, cash: number, bank: number, note: string) => act((d, now, by) => F.spend(d, personId, { cash, bank }, note, now, by)),
+    spend: (personId: string, cash: number, bank: number, note: string, emoji?: string) => act((d, now, by) => F.spend(d, personId, { cash, bank }, note, now, by, emoji)),
     move: (personId: string, from: F.Account, to: F.Account, cents: number) => act((d, now, by) => F.transfer(d, personId, from, to, cents, now, by)),
     cancel: (txId: string) => act(d => F.voidTransaction(d, txId)),
   };
